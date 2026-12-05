@@ -1,20 +1,36 @@
 {
   "policies": {
+    "AIControls": {
+      "Default": { "Value": "blocked", "Locked": true }
+    },
+    "Preferences": {
+      "browser.ml.enable": { "Value": false, "Status": "locked" },
+      "extensions.ml.enabled": { "Value": false, "Status": "locked" },
+      "extensions.formautofill.useml": { "Value": false, "Status": "locked" },
+      "extensions.htmlaboutaddons.local_model_management": { "Value": false, "Status": "locked" },
+      "browser.ml.pageAssist.enabled": { "Value": false, "Status": "locked" },
+      "browser.ml.linkPreview.optin": { "Value": false, "Status": "locked" },
+      "browser.ml.linkPreview.longPress": { "Value": false, "Status": "locked" },
+      "browser.smartwindow.enabled": { "Value": false, "Status": "locked" },
+      "browser.smartwindow.worldcup.enabled": { "Value": false, "Status": "locked" },
+      "browser.smartwindow.memories.generateFromHistory": { "Value": false, "Status": "locked" },
+      "browser.smartwindow.memories.generateFromConversation": { "Value": false, "Status": "locked" },
+      "browser.tabs.groups.smart.enabled": { "Value": false, "Status": "locked" },
+      "browser.tabs.groups.smart.optin": { "Value": false, "Status": "locked" },
+      "browser.urlbar.quicksuggest.mlEnabled": { "Value": false, "Status": "locked" },
+      "places.semanticHistory.featureGate": { "Value": false, "Status": "locked" },
+      "places.semanticHistory.smartwindow.featureGate": { "Value": false, "Status": "locked" },
+      "pdfjs.enableGuessAltText": { "Value": false, "Status": "locked" },
+      "pdfjs.enableAltTextModelDownload": { "Value": false, "Status": "locked" }
+    },
     "ExtensionSettings": {
-      "@testpilot-containers": {
-        "installation_mode": "force_installed",
-        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/multi-account-containers/latest.xpi"
-      },
-      "containerise@kinte.sh": {
-        "installation_mode": "normal_installed"
+      "containtab@woolkingx.local": {
+        "installation_mode": "normal_installed",
+        "updates_disabled": true,
+        "private_browsing": true
       },
       "uBlock0@raymondhill.net": {
-        "installation_mode": "force_installed",
-        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
-      },
-"{446900e4-71c2-419f-a6a7-df9c091e268b}": {
-        "installation_mode": "force_installed",
-        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi"
+        "installation_mode": "normal_installed"
       }
     }
   }

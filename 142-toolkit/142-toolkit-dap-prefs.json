@@ -1,0 +1,19 @@
+{
+  "description": "Disable DAP report generation/upload (including non-Telemetry callers), User Characteristics Ping, and first-session shutdown ping sender",
+  "category": "toolkit",
+  "directory": "142-toolkit",
+  "preferences": {
+    "patch.telemetry.dap.enabled": {
+      "value": true,
+      "description": "Blocks DAPSender report generation and network submission (including non-Telemetry callers such as NewTabAttributionService)."
+    },
+    "toolkit.telemetry.user_characteristics_ping.opt-out": true,
+    "toolkit.telemetry.user_characteristics_ping.send-once": false,
+    "toolkit.telemetry.dap.leader.url": "",
+    "toolkit.telemetry.dap.helper.url": "",
+    "toolkit.telemetry.dap.leader.hpke": "",
+    "toolkit.telemetry.dap.helper.hpke": "",
+    "dap.ohttp.relayURL": "",
+    "toolkit.telemetry.shutdownPingSender.enabledFirstSession": false
+  }
+}

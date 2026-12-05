@@ -1,0 +1,24 @@
+diff --git a/browser/components/urlbar/UrlbarProviderHeuristicFallback.sys.mjs b/browser/components/urlbar/UrlbarProviderHeuristicFallback.sys.mjs
+index 438a0fe47dc..705a903d5f8 100644
+--- a/browser/components/urlbar/UrlbarProviderHeuristicFallback.sys.mjs
++++ b/browser/components/urlbar/UrlbarProviderHeuristicFallback.sys.mjs
+@@ -107,6 +107,19 @@ export class UrlbarProviderHeuristicFallback extends UrlbarProvider {
+       return;
+     }
+ 
++    // LACUNA PATCH: Direct local search without remote suggestions.
++    // Preserve URLbar search-mode and restriction-token results above.
++    result = await this._engineSearchResult(queryContext);
++    if (instance != this.queryInstance) {
++      return;
++    }
++    if (result) {
++      result.heuristic = true;
++      addCallback(this, result);
++      return;
++    }
++    // END LACUNA PATCH
++
+     if (
+       queryContext.sapName == "searchbar" ||
+       lazy.UrlbarPrefs.get("keyword.enabled") ||

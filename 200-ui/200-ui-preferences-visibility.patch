@@ -1,0 +1,106 @@
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index c76a0647e14..7943e4b482c 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -255,7 +256,12 @@ const CONFIG_PANES = Object.freeze({
+     groupIds: ["aiControlsDescription", "aiFeatures", "aiStatesDescription"],
+     module: "chrome://browser/content/preferences/config/aiFeatures.mjs",
+     visible: () =>
+-      Services.prefs.getBoolPref("browser.preferences.aiControls", false),
++      Services.prefs.getBoolPref("browser.preferences.aiControls", false) &&
++      !(
++        Services.prefs.getBoolPref("patch.ui.preferences.ai.hide", true) &&
++        Services.prefs.getStringPref("browser.ai.control.default", "") ===
++          "blocked"
++      ),
+   },
+   downloads: {
+     l10nId: "pane-downloads3",
+@@ -380,7 +386,24 @@ const CONFIG_PANES = Object.freeze({
+     groupIds: ["passwords", "payments", "addresses"],
+     module:
+       "chrome://browser/content/preferences/config/passwords-autofill.mjs",
+-    visible: () => srdSectionEnabled("passwordsAutofill"),
++    visible: () =>
++      srdSectionEnabled("passwordsAutofill") &&
++      !(
++        Services.prefs.getBoolPref(
++          "patch.ui.preferences.passwords.hide",
++          true
++        ) &&
++        !Services.prefs.getBoolPref("signon.rememberSignons", true) &&
++        !Services.prefs.getBoolPref("signon.autofillForms", true) &&
++        !Services.prefs.getBoolPref(
++          "extensions.formautofill.creditCards.enabled",
++          true
++        ) &&
++        !Services.prefs.getBoolPref(
++          "extensions.formautofill.addresses.enabled",
++          true
++        )
++      ),
+   },
+   privacy: {
+     l10nId: "pane-privacy-section",
+@@ -425,6 +448,11 @@ const CONFIG_PANES = Object.freeze({
+     ],
+     module: "chrome://browser/content/preferences/config/account-sync.mjs",
+     replaces: "sync",
++    visible: () =>
++      !(
++        Services.prefs.getBoolPref("patch.ui.preferences.sync.hide", true) &&
++        !Services.prefs.getBoolPref("identity.fxaccounts.enabled", true)
++      ),
+   },
+   moreFromMozilla: {
+     l10nId: "more-from-moz-page-header",
+@@ -540,14 +569,48 @@ function init_all() {
+       );
+   }
+ 
++  // LACUNA PATCH: Hide disabled preferences categories when respective patch.ui.preferences.*.hide is true
++  const hideAiCategory =
++    Services.prefs.getBoolPref("patch.ui.preferences.ai.hide", true) &&
++    Services.prefs.getStringPref("browser.ai.control.default", "") ===
++      "blocked";
++  const categoryAi = document.getElementById("category-ai-features");
++  if (categoryAi && hideAiCategory) {
++    categoryAi.hidden = true;
++  }
++
++  const hidePasswordsCategory =
++    Services.prefs.getBoolPref("patch.ui.preferences.passwords.hide", true) &&
++    !Services.prefs.getBoolPref("signon.rememberSignons", true) &&
++    !Services.prefs.getBoolPref("signon.autofillForms", true) &&
++    !Services.prefs.getBoolPref(
++      "extensions.formautofill.creditCards.enabled",
++      true
++    ) &&
++    !Services.prefs.getBoolPref(
++      "extensions.formautofill.addresses.enabled",
++      true
++    );
++  const categoryPasswords = document.getElementById(
++    "category-passwords-autofill"
++  );
++  if (categoryPasswords && hidePasswordsCategory) {
++    categoryPasswords.hidden = true;
++  }
++
+   // The Sync category needs to be the last of the "real" categories
+   // registered and initialized since many tests wait for the
+   // "sync-pane-loaded" observer notification before starting the test.
+   let accountsEnabled = Services.prefs.getBoolPref(
+     "identity.fxaccounts.enabled"
+   );
++  let hideSyncCategory =
++    Services.prefs.getBoolPref("patch.ui.preferences.sync.hide", true) &&
++    !accountsEnabled;
+   let categorySync = document.getElementById("category-sync");
+-  if (redesignEnabled) {
++  if (hideSyncCategory) {
++    categorySync.hidden = true;
++  } else if (redesignEnabled) {
+     categorySync.setAttribute("data-l10n-id", "pane-account-sync-title2");
+     categorySync.iconSrc = "chrome://browser/skin/fxa/avatar-empty.svg";
+     categorySync.hidden = false;

@@ -4,7 +4,9 @@ directory: ui
 module: pref-pane
 status: patch_created
 patch_file: 200-ui-pref-pane.patch
-last_updated: 2026-03-18T00:00:00
+last_updated: 2026-12-05T21:50:00+08:00
+patch_created: 2026-03-13
+patch_updated: 2026-12-05
 ---
 
 # 200-ui-pref-pane
@@ -17,6 +19,18 @@ last_updated: 2026-03-18T00:00:00
 
 ## Changelog
 
+### 2026-12-05 - Move Lacuna Setting to top of Settings nav and add UI Visibility section
+
+- Moved `category-lacuna` to the top of `#categories` in `preferences.xhtml` and renamed `pane-lacuna-title` / `lacuna-header` to `Lacuna Setting`.
+- Added `patch.ui.` (`UI Visibility`) section to `scripts/generate_pane.py` (33 controls across 10 sections) and verified live rendering via Marionette.
+
+### 2026-12-03 - 修正 JSON 說明／腳本並重建 200-ui-pref-pane.patch 適配 ESR 153（結案為 patch_created）
+
+- 清理與補齊 `*-prefs.json` 說明：`142-toolkit-prefs.json` 移除已退休的 `patch.app.update.enabled`；`102-browser-prefs.json` 為 `patch.browser.region.hardcoded` 補上 `"description"`；`102-profiles-prefs.json` 為 `patch.browser.profiles.enabled` 補上 `"description"`。
+- 更新 `scripts/generate_pane.py`：於 `SECTION_MAP` 加入 `patch.toolkit.`（`AI / Machine Learning`），修正 `EXTRA_PREFS` 讓 `extensions.blocklist.enabled` 正確呈現為布林 checkbox，並為 `patch.browser.profiles.enabled` 與 `patch.browser.region.hardcoded` 加上清楚標籤；重新生成 `200-ui/lacuna.{inc.xhtml,js,css}` 與 `lacuna-l10n.ftl`（共 28 項控制項、9 個區塊）及 `100-custom/prefs-template.js`（333 項 prefs、26 項 `patch.*`）。
+- 重建 `200-ui-pref-pane.patch` 適配 ESR 153 `jar.mn`、`preferences.js`、`preferences.xhtml`（改用 `<html:moz-page-nav-button>` `iconsrc`）與 `jar.inc.mn`（不再需要舊 `preferences.css` icon hunk），還原源碼（`sha256` 一致）並通過 `git apply --check`。
+- 原檔備份於 `.trash/ui-pref-pane-esr153-20261203/`；實際 `about:preferences#lacuna` 畫面渲染與操作留待 build 後 live test 驗證。
+
 ### 2026-03-13 (2) - Implemented generate-pref-pane.py
 
 - Auto-generates lacuna.inc.xhtml, lacuna.js, lacuna.css, lacuna-l10n.ftl
@@ -25,3 +39,11 @@ last_updated: 2026-03-18T00:00:00
 ### 2026-03-13 (1) - Planning
 
 - Established UI structure and patch points
+
+### 2026-10-15 - ESR 153 非 audit 檢查註解
+
+- **完整Goal／現況：**保留about:preferences#lacuna、所有patch.* GUI controls、原21／8sections／18checkbox3text及全部歷史，不把5hunk能否套用當唯一驗收。Current body等於b8073fdbbef授權Firebox→Lacuna/script rename；初以f78 byteequal assertion失敗，精確diff僅該既有rename，故不回退舊namespace。未生成或修改任何UI資產／值。
+- **未applied：**5個真實target jar.mn／preferences.js／preferences.xhtml／shared jar.inc.mn／preferences.css皆與153 HEAD一致，forward／reverse check均exit1（均failure）；原GUI hooks沒有整合。153 preferences.js:186+採SettingPaneManager／config registry，不能以legacy register_module文字或舊DOM相似推為完成。3個source Lacuna JS/XHTML/CSS精確資產未在場；仍需完整registration／URL入口／綁定與packaging驗收，非只有missing runtime proof。
+- **資產／資料coverage：**4generated檔都有project資產；現行scripts/generate_pane.py實讀JSON preferences wrapper而非prose稱template，stage2 copy JS/XHTML/CSS、stage3 append FTL已定義，但目前routing非153且hooks未applied。XHTML確有script tag，不誤報missing JS loader。Registry實際22controls＝19bool＋3string（20projected patch flags＋2nativeextras），歷史21／18 counts stale；template20 user-facing patch keys均有對應，internal loaded marker依既有generator:44 explicit exclusion，不另創排除。但全部authored JSON有21個patch keys，flat pingsender.enabled未project／未呈現在GUI，故不能縮驗收為projected subset。
+- **型別／語意未決：**native extensions.blocklist.enabled在all.js:1758為bool true；EXTRA_PREFS以default空字串／is_bool=false加入、generated binding為string，與nativebool不同，不能拿其UI存在證明控制正確，也不宣稱project有false nativeoverride。自訂patch阻擋極性與native enable不同；保留現有全部sections／controls／types／值，未自行flip、重新設計registry／labels或修腳本。其他owned source hooks未ready亦不能由GUI描述宣稱效果已生效。
+- **狀態／邊界：**三人與parent確認完整GUI Goal未完成，patch_created改audit_pending；原body保留，不由March13 changelog新增patch_created或security_audit。只append事實與status／last_updated；未apply／generate／build／runtime／profile tests或commit。後續需完整全controls／型別／入口／交付的授權修復及驗收。

@@ -1,0 +1,90 @@
+diff --git a/browser/app/macbuild/Contents/MacOS-files.in b/browser/app/macbuild/Contents/MacOS-files.in
+index 2f420f77361..3551c6613d1 100644
+--- a/browser/app/macbuild/Contents/MacOS-files.in
++++ b/browser/app/macbuild/Contents/MacOS-files.in
+@@ -17,7 +17,6 @@
+ /crashhelper
+ #endif
+ /nmhproxy
+-/pingsender
+ /pk12util
+ /ssltunnel
+ /xpcshell
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+index 5936f8a8d9b..8ad5c8f0a5e 100644
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -414,10 +414,6 @@ bin/libfreebl_64int_3.so
+ @BINPATH@/crashhelper@BIN_SUFFIX@
+ #endif
+ 
+-; [ Ping Sender ]
+-;
+-@BINPATH@/pingsender@BIN_SUFFIX@
+-
+ ; [ Native Messaging Host Proxy ]
+ ;
+ #if defined(XP_WIN) || defined(XP_MACOSX)
+diff --git a/browser/installer/windows/nsis/shared.nsh b/browser/installer/windows/nsis/shared.nsh
+index b81c7ef59be..4155c526431 100755
+--- a/browser/installer/windows/nsis/shared.nsh
++++ b/browser/installer/windows/nsis/shared.nsh
+@@ -1411,7 +1411,6 @@ FunctionEnd
+   Push "crashreporter.exe"
+   Push "default-browser-agent.exe"
+   Push "nmhproxy.exe"
+-  Push "pingsender.exe"
+   Push "updater.exe"
+   Push "mozwer.dll"
+   Push "${FileMainEXE}"
+diff --git a/python/mozbuild/mozbuild/artifacts.py b/python/mozbuild/mozbuild/artifacts.py
+index 995d7e0951e..5cc82e0f8e3 100644
+--- a/python/mozbuild/mozbuild/artifacts.py
++++ b/python/mozbuild/mozbuild/artifacts.py
+@@ -631,7 +631,6 @@ class LinuxArtifactJob(ArtifactJob):
+         "{product}/dependentlibs.list",
+         "{product}/{product}",
+         "{product}/{product}-bin",
+-        "{product}/pingsender",
+         "{product}/plugin-container",
+         "{product}/updater",
+         "{product}/glxtest",
+@@ -730,7 +729,6 @@ class MacArtifactJob(ArtifactJob):
+                 "{product}-bin",
+                 "*.dylib",
+                 "nmhproxy",
+-                "pingsender",
+                 "plugin-container.app/Contents/MacOS/plugin-container",
+                 "updater.app/Contents/MacOS/org.mozilla.updater",
+                 # 'xpcshell',
+diff --git a/toolkit/components/telemetry/app/TelemetrySend.sys.mjs b/toolkit/components/telemetry/app/TelemetrySend.sys.mjs
+index 81dd0bd7c2a..a1a2ca4518b 100644
+--- a/toolkit/components/telemetry/app/TelemetrySend.sys.mjs
++++ b/toolkit/components/telemetry/app/TelemetrySend.sys.mjs
+@@ -1692,6 +1692,11 @@ export var TelemetrySendImpl = {
+   },
+ 
+   runPingSender(pings, observer) {
++    // LACUNA PATCH: disable pingsender
++    if (Services.prefs.getBoolPref("patch.telemetry.pingsender.enabled", true)) {
++      throw Components.Exception("", Cr.NS_ERROR_NOT_IMPLEMENTED);
++    }
++    // END LACUNA PATCH
+     if (AppConstants.platform === "android") {
+       throw Components.Exception("", Cr.NS_ERROR_NOT_IMPLEMENTED);
+     }
+diff --git a/toolkit/components/telemetry/moz.build b/toolkit/components/telemetry/moz.build
+index 91ae53839b6..de9f21c2b2b 100644
+--- a/toolkit/components/telemetry/moz.build
++++ b/toolkit/components/telemetry/moz.build
+@@ -6,10 +6,6 @@ include("/ipc/chromium/chromium-config.mozbuild")
+ 
+ FINAL_LIBRARY = "xul"
+ 
+-DIRS = [
+-    "pingsender",
+-]
+-
+ DEFINES["MOZ_APP_VERSION"] = '"%s"' % CONFIG["MOZ_APP_VERSION"]
+ 
+ LOCAL_INCLUDES += [

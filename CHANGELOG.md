@@ -2,6 +2,29 @@
 
 All notable changes to Lacuna are documented here.
 
+## [153.8.0-l2] - 2026-12-05
+
+### UI
+- Moved `category-lacuna` to the top of the Settings navigation sidebar and renamed it to `Lacuna Setting`.
+
+## [153.8.0-l1] - 2026-12-05
+
+### UI
+- Added `200-ui-preferences-visibility.patch` and `patch.ui.preferences.{sync,passwords,ai}.hide` switches (`UI Visibility` section in `about:preferences#lacuna`) to hide disabled Account & Sync, Passwords & Autofill, and AI Controls categories when their underlying feature prefs are off.
+
+## [153.8.0-l0] - 2026-12-05
+
+### Base
+- Rebased on Firefox ESR 153.8.0 (`FIREFOX_153_8_0esr_RELEASE`).
+
+### Extensions & Policies
+- Bundled containTAB 0.3.0 (`containtab@woolkingx.local`) with `updates_disabled: true`, `private_browsing: true`, and `extensions.quarantinedDomains.enabled = false`.
+- Restored manual language pack search (`extensions.getAddons.langpacks.url`) while keeping automatic background updates disabled.
+
+### Patches & Prefs
+- Fixed `AboutNewTab.sys.mjs` hanging on `NimbusFeatures.newtabTrainhop.ready()` when Normandy/Nimbus is disabled (`102-newtab.patch`), restoring `about:newtab` rendering and `about:preferences#home` settings.
+- Hardened ESR 153 privacy prefs (461 prefs, 28 `patch.*` toggles) with offline-only `policies.json`.
+
 ## [1.0.1] - 2026-04-16
 
 ### Security

@@ -1,0 +1,11 @@
+{
+  "description": "Use generic browser window titles to prevent local OS and screen-sharing snooping of active page titles",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "patch.browser.window_title.generic": {
+      "value": true,
+      "description": "Replaces dynamic page titles in the browser window titlebar with a generic brand title to prevent local/screen-recording snooping."
+    }
+  }
+}

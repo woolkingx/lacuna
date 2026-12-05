@@ -1,8 +1,8 @@
 diff --git a/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs b/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs
-index 06166a4bf3..17586bc806 100644
+index c63f5ad1481..69965688795 100644
 --- a/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs
 +++ b/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs
-@@ -4280,6 +4280,13 @@ export var XPIInstall = {
+@@ -4444,6 +4444,13 @@ export var XPIInstall = {
    },
  
    async updateSystemAddons() {

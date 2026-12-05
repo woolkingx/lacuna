@@ -12,6 +12,15 @@
     "security.certerrors.mitm.priming.enabled": false,
     "security.tls.enable_0rtt_data": false,
     "security.ssl.treat_unsafe_negotiation_as_broken": true,
-    "security.csp.reporting.enabled": false
+    "security.csp.reporting.enabled": false,
+    "dom.reporting.enabled": false,
+    "dom.reporting.header.enabled": false,
+    "dom.reporting.crash.enabled": false,
+    "dom.reporting.featurePolicy.enabled": false,
+    "security.ssl.require_safe_negotiation": true,
+    "security.tls.version.enable-deprecated": false,
+    "security.qwacs.enabled": false,
+    "security.cert_pinning.enforcement_level": 2,
+    "browser.safebrowsing.downloads.remote.url": ""
   }
 }

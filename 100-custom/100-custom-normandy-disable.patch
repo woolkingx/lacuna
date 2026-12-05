@@ -1,9 +1,9 @@
 diff --git a/browser/components/BrowserComponents.manifest b/browser/components/BrowserComponents.manifest
-index 7f4fb28f4e..91e88f41e2 100644
+index 8edb9fe2104..0c0e252bfd3 100644
 --- a/browser/components/BrowserComponents.manifest
 +++ b/browser/components/BrowserComponents.manifest
-@@ -86,7 +86,9 @@ category browser-quit-application-granted resource:///modules/Interactions.sys.m
- category browser-quit-application-granted resource:///modules/pagedata/PageDataService.sys.mjs PageDataService.uninit
+@@ -158,7 +158,9 @@ category browser-quit-application-granted moz-src:///browser/components/places/I
+ category browser-quit-application-granted moz-src:///browser/components/pagedata/PageDataService.sys.mjs PageDataService.uninit
  category browser-quit-application-granted resource://gre/modules/PageThumbs.sys.mjs PageThumbs.uninit
  category browser-quit-application-granted resource://gre/modules/NewTabUtils.sys.mjs NewTabUtils.uninit
 +#ifdef MOZ_NORMANDY
@@ -12,12 +12,11 @@ index 7f4fb28f4e..91e88f41e2 100644
  category browser-quit-application-granted resource://gre/modules/RFPHelper.sys.mjs RFPHelper.uninit
  category browser-quit-application-granted resource:///modules/asrouter/ASRouterNewTabHook.sys.mjs ASRouterNewTabHook.destroy
  category browser-quit-application-granted moz-src:///browser/components/search/SERPCategorization.sys.mjs SERPCategorization.uninit
-
 diff --git a/browser/moz.configure b/browser/moz.configure
-index e8b401a7df..f19d5edf48 100644
+index 3ea3d88b936..93f35bcdf31 100644
 --- a/browser/moz.configure
 +++ b/browser/moz.configure
-@@ -5,15 +5,15 @@
+@@ -3,15 +3,15 @@
  # file, You can obtain one at http://mozilla.org/MPL/2.0/.
  
  imply_option("MOZ_PLACES", True)
@@ -36,19 +35,18 @@ index e8b401a7df..f19d5edf48 100644
  imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")
  # Include the DevTools client, not just the server (which is the default)
  imply_option("MOZ_DEVTOOLS", "all")
-
 diff --git a/toolkit/components/moz.build b/toolkit/components/moz.build
-index 754c63f7c1..b40a62ffe2 100644
+index 1435813505f..a3624ae05b7 100644
 --- a/toolkit/components/moz.build
 +++ b/toolkit/components/moz.build
-@@ -135,7 +135,9 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] not in ("android", "windows"):
+@@ -139,7 +139,9 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] not in ("android", "windows"):
      DIRS += ["aboutwebauthn"]
  
  if CONFIG["MOZ_BUILD_APP"] == "browser":
 -    DIRS += ["messaging-system", "normandy"]
++    DIRS += ["messaging-system"]
 +    if CONFIG["MOZ_NORMANDY"]:
 +        DIRS += ["normandy"]
-+    DIRS += ["messaging-system"]
  
- DIRS += ["nimbus"]
- 
+ if CONFIG["MOZ_BUILD_APP"] != "comm/mail":
+     DIRS += ["ipprotection"]

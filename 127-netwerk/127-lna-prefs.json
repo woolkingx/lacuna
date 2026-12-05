@@ -1,0 +1,16 @@
+{
+  "description": "Strict Local Network Access (LNA) - block websites from reaching LAN/localhost while allowing direct browser navigation",
+  "category": "netwerk",
+  "directory": "127-netwerk",
+  "preferences": {
+    "network.lna.enabled": true,
+    "network.lna.blocking": true,
+    "network.lna.block_trackers": true,
+    "network.lna.websocket.enabled": true,
+    "network.lna.local-network-to-localhost.skip-checks": false,
+    "network.lna.defer_https_check": false,
+    "network.lna.allow_top_level_navigation": false,
+    "permissions.default.local-network": 0,
+    "permissions.default.loopback-network": 0
+  }
+}

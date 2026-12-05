@@ -1,0 +1,10 @@
+{
+  "description": "Disable desktop QR code URL sharing and share menu/toolbar entrypoints",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "browser.shareqrcode.enabled": false,
+    "browser.toolbars.share-button.enabled": false,
+    "browser.menu.share_url.allow": false
+  }
+}

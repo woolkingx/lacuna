@@ -1,0 +1,11 @@
+{
+  "description": "Disable Normandy remote experiments, Terms of Use startup notification, and What's New Page override",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "app.normandy.enabled": false,
+    "app.normandy.api_url": "",
+    "termsofuse.bypassNotification": true,
+    "startup.homepage_override_nimbus_disable_wnp": true
+  }
+}

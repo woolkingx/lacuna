@@ -1,226 +1,319 @@
 #!/usr/bin/env python3
 """
-Generate prefs-template.js from all *prefs.json files,
-then copy to firefox-esr obj-*/dist/bin/.
+generate_prefs.py — Generate prefs-template.js from all *prefs.json files,
+then sync runtime artifacts (prefs-template.js, policies.json, extensions)
+to firefox-esr-153.x obj-*/dist/bin/.
 
 Usage:
-    python3 scripts/generate_prefs.py          # generate + copy
-    python3 scripts/generate_prefs.py --dry    # generate only, no copy
+    python3 scripts/generate_prefs.py            # generate + sync to builds
+    python3 scripts/generate_prefs.py --dry      # generate only, no build sync
+    python3 scripts/generate_prefs.py --strict   # fail on duplicate pref keys
 """
 
+import argparse
+from collections import OrderedDict
+from dataclasses import dataclass
+from datetime import datetime
 import json
+import logging
+import os
+from pathlib import Path
 import shutil
 import sys
-from collections import OrderedDict
-from datetime import datetime
-from pathlib import Path
+
 
 # ---------------------------------------------------------------------------
-# Paths
+# Logging & Exceptions
 # ---------------------------------------------------------------------------
-PATCH_DIR = Path(__file__).parent.parent
+
+LOG = logging.getLogger("lacuna.generate_prefs")
+
+
+class PrefGenerationError(RuntimeError):
+    """Raised when a *prefs.json file is malformed or artifact sync fails."""
+
+
+# ---------------------------------------------------------------------------
+# Paths & Configuration
+# ---------------------------------------------------------------------------
+
+PATCH_DIR = Path(__file__).resolve().parent.parent
 LACUNA_DIR = PATCH_DIR.parent
 OUTPUT_FILE = PATCH_DIR / "100-custom" / "prefs-template.js"
-FIREFOX_REPOS = [LACUNA_DIR / "firefox-esr-140.9"]
-
-EXCLUDE_DIRS = {".cleanup", ".backup"}
+FIREFOX_REPOS = [LACUNA_DIR / "firefox-esr-153.x"]
+EXCLUDE_DIRS = {".cleanup", ".backup", ".trash", ".git", "__pycache__"}
 
 
 # ---------------------------------------------------------------------------
-# Stage 1: Collect prefs from JSON
+# Domain Objects
 # ---------------------------------------------------------------------------
 
-def normalize_pref(value):
-    """Normalize pref value: dict with {value, description} or plain value."""
-    if isinstance(value, dict) and "value" in value:
-        return value["value"]
-    return value
+@dataclass(frozen=True)
+class PrefSource:
+    """Represents a validated *prefs.json source file with normalized pref values."""
 
+    name: str
+    description: str
+    preferences: OrderedDict
 
-def load_prefs_files():
-    """Load all *prefs.json, return OrderedDict of source_name -> info."""
-    sources = OrderedDict()
-    files = sorted(
-        f for f in PATCH_DIR.glob("**/*prefs.json")
-        if not EXCLUDE_DIRS & set(f.parts)
-    )
-    for path in files:
+    @staticmethod
+    def normalize_value(value):
+        if isinstance(value, dict) and "value" in value:
+            return value["value"]
+        return value
+
+    @classmethod
+    def from_file(cls, path: Path, base_dir: Path) -> "PrefSource":
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except Exception as e:
-            print(f"  ERROR reading {path}: {e}")
-            continue
+            raw = path.read_text(encoding="utf-8")
+            data = json.loads(raw)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise PrefGenerationError(f"Failed parsing {path}: {exc}") from exc
+
+        if not isinstance(data, dict):
+            raise PrefGenerationError(f"Invalid root JSON type in {path}: expected object")
         raw_prefs = data.get("preferences", {})
-        if not raw_prefs:
-            continue
-        # Normalize: extract value from dict entries
-        prefs = {k: normalize_pref(v) for k, v in raw_prefs.items()}
-        sources[path.stem] = {
-            "file": str(path.relative_to(PATCH_DIR)),
-            "description": data.get("description", ""),
-            "category": data.get("category", ""),
-            "preferences": prefs,
-        }
-    return sources
+        if not isinstance(raw_prefs, dict):
+            raise PrefGenerationError(f"Invalid 'preferences' in {path}: expected object")
+
+        prefs = OrderedDict(
+            (k, cls.normalize_value(v))
+            for k, v in raw_prefs.items()
+        )
+        return cls(
+            name=str(path.relative_to(base_dir)),
+            description=str(data.get("description", "")),
+            preferences=prefs,
+        )
 
 
-def find_duplicates(sources):
-    """Detect prefs defined in multiple files."""
-    seen = {}
-    for info in sources.values():
-        for key in info["preferences"]:
-            seen.setdefault(key, []).append(info["file"])
-    dupes = {k: v for k, v in seen.items() if len(v) > 1}
-    if dupes:
-        print("  WARNING: Duplicate preferences:")
-        for pref, files in dupes.items():
-            print(f"    '{pref}' in: {', '.join(files)}")
-    return dupes
+class PrefCatalog:
+    """Loads *prefs.json files from pruned module directories and checks duplicates."""
+
+    def __init__(self, sources: OrderedDict[str, PrefSource]):
+        self.sources = sources
+
+    @classmethod
+    def load(cls, patch_dir: Path) -> "PrefCatalog":
+        matched: list[Path] = []
+        for root, dirs, files_in_dir in os.walk(patch_dir):
+            dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS)
+            for fname in files_in_dir:
+                if fname.endswith("prefs.json"):
+                    matched.append(Path(root) / fname)
+
+        if not matched:
+            raise PrefGenerationError(f"No *prefs.json files found under {patch_dir}")
+
+        sources: OrderedDict[str, PrefSource] = OrderedDict()
+        for path in sorted(matched):
+            src = PrefSource.from_file(path, patch_dir)
+            sources[src.name] = src
+        return cls(sources)
+
+    def find_duplicates(self, strict: bool = False) -> dict[str, list[str]]:
+        seen: dict[str, list[str]] = {}
+        for src in self.sources.values():
+            for key in src.preferences:
+                seen.setdefault(key, []).append(src.name)
+        dups = {k: v for k, v in seen.items() if len(v) > 1}
+        if dups:
+            log_fn = LOG.error if strict else LOG.warning
+            log_fn("Duplicate preferences detected (%d key(s)):", len(dups))
+            for k, files in dups.items():
+                log_fn("  '%s' in: %s", k, ", ".join(files))
+            if strict:
+                raise PrefGenerationError("Aborting due to duplicate preferences (--strict).")
+        return dups
+
+    @property
+    def total_prefs(self) -> int:
+        return sum(len(s.preferences) for s in self.sources.values())
+
+    @property
+    def patch_pref_count(self) -> int:
+        return sum(
+            sum(1 for k in s.preferences if k.startswith("patch."))
+            for s in self.sources.values()
+        )
 
 
-# ---------------------------------------------------------------------------
-# Stage 2: Generate prefs-template.js
-# ---------------------------------------------------------------------------
+class PrefTemplateRenderer:
+    """Renders prefs-template.js with patch.* switches first, then native prefs."""
 
-def format_value(value):
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, str):
-        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{escaped}"'
-    if isinstance(value, (int, float)):
-        return str(value)
-    return f'"{value}"'
+    @staticmethod
+    def format_value(val) -> str:
+        if isinstance(val, bool):
+            return "true" if val else "false"
+        if isinstance(val, int):
+            return str(val)
+        return json.dumps(val)
 
+    def render(self, catalog: PrefCatalog) -> str:
+        lines = [
+            "// " + "=" * 72,
+            "// Lacuna Privacy & Hardening Preferences Template",
+            "// Auto-generated from *prefs.json by scripts/generate_prefs.py",
+            f"// Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            "// " + "=" * 72,
+            "",
+            'user_pref("patch.lacuna.prefs.loaded", true);',
+            "",
+        ]
 
-def group_by_category(sources):
-    """Group sources by category, preserving order."""
-    categories = OrderedDict()
-    for name, info in sources.items():
-        cat = info.get("category", "other")
-        categories.setdefault(cat, []).append((name, info))
-    return categories
+        for src in catalog.sources.values():
+            lines.append(f"// Source: {src.name}")
+            if src.description:
+                lines.append(f"// Description: {src.description}")
+            if not src.preferences:
+                lines.append("")
+                continue
 
-
-def render_template(sources):
-    """Render prefs-template.js content."""
-    lines = [
-        "// Lacuna Prefs Template",
-        f"// Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-        "// Auto-generated by scripts/generate_prefs.py",
-        "",
-        'user_pref("patch.lacuna.prefs.loaded", true);',
-        "",
-    ]
-
-    for cat, cat_sources in group_by_category(sources).items():
-        lines.append("// " + "=" * 72)
-        lines.append(f"// === {cat.upper()} ===")
-        lines.append("// " + "=" * 72)
-        lines.append("")
-
-        for _, info in cat_sources:
-            lines.append(f"// Source: {info['file']}")
-            if info["description"]:
-                lines.append(f"// Description: {info['description']}")
-            lines.append("")
-
-            prefs = info["preferences"]
-            patch = OrderedDict((k, v) for k, v in sorted(prefs.items()) if k.startswith("patch."))
-            other = OrderedDict((k, v) for k, v in sorted(prefs.items()) if not k.startswith("patch."))
+            patch = {k: v for k, v in src.preferences.items() if k.startswith("patch.")}
+            other = {k: v for k, v in src.preferences.items() if not k.startswith("patch.")}
 
             if patch:
-                lines.append("// Patch control switches")
                 for k, v in patch.items():
-                    lines.append(f'user_pref("{k}", {format_value(v)});')
+                    lines.append(f'user_pref("{k}", {self.format_value(v)});')
                 lines.append("")
-
             if other:
                 if patch:
                     lines.append("// Configuration values")
                 for k, v in other.items():
-                    lines.append(f'user_pref("{k}", {format_value(v)});')
+                    lines.append(f'user_pref("{k}", {self.format_value(v)});')
                 lines.append("")
 
-    lines.append("// " + "=" * 72)
-    lines.append("// === END OF LACUNA PREFS ===")
-    lines.append("// " + "=" * 72)
-    return "\n".join(lines)
+        lines.extend([
+            "// " + "=" * 72,
+            "// === END OF LACUNA PREFS ===",
+            "// " + "=" * 72,
+        ])
+        return "\n".join(lines)
+
+    def write(self, catalog: PrefCatalog, output_file: Path) -> str:
+        content = self.render(catalog)
+        try:
+            output_file.parent.mkdir(parents=True, exist_ok=True)
+            output_file.write_text(content, encoding="utf-8")
+        except OSError as exc:
+            raise PrefGenerationError(f"Failed writing {output_file}: {exc}") from exc
+        return content
 
 
-def write_template(content):
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_FILE.write_text(content, encoding="utf-8")
+class BuildArtifactSyncer:
+    """Syncs prefs-template.js, distribution/policies.json, and extensions to obj-*/dist/bin/."""
 
+    def __init__(self, patch_dir: Path, output_file: Path, repos: list[Path]):
+        self.patch_dir = patch_dir
+        self.output_file = output_file
+        self.repos = repos
+        self.policies_src = patch_dir / "200-ui" / "distribution" / "policies.json"
+        self.ext_src = patch_dir / "200-ui" / "distribution" / "extensions"
 
-# ---------------------------------------------------------------------------
-# Stage 3: Copy to build output
-# ---------------------------------------------------------------------------
+    def _copy_artifact(self, src: Path, dst: Path, repo: Path) -> None:
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        except OSError as exc:
+            raise PrefGenerationError(f"Failed copying {src} -> {dst}: {exc}") from exc
+        LOG.info("  %s/%s", repo.name, dst.relative_to(repo))
 
-def copy_to_builds():
-    """Copy prefs-template.js and extensions to obj-*/dist/bin/ in each repo."""
-    if not OUTPUT_FILE.exists():
-        print("  ERROR: prefs-template.js not found")
-        return False
+    def _sync_bin_dir(self, repo: Path, bin_dir: Path) -> int:
+        copied = 0
+        self._copy_artifact(self.output_file, bin_dir / "prefs-template.js", repo)
+        copied += 1
 
-    copied = 0
-    ext_src = PATCH_DIR / "200-ui" / "distribution" / "extensions"
-
-    for repo in FIREFOX_REPOS:
-        if not repo.exists():
-            continue
-        for obj_dir in repo.glob("obj-*"):
-            bin_dir = obj_dir / "dist" / "bin"
-            bin_dir.mkdir(parents=True, exist_ok=True)
-            target = bin_dir / "prefs-template.js"
-            shutil.copy2(OUTPUT_FILE, target)
-            print(f"  {repo.name}/{target.relative_to(repo)}")
+        if self.policies_src.is_file():
+            self._copy_artifact(self.policies_src, bin_dir / "distribution" / "policies.json", repo)
             copied += 1
 
-            # Copy bundled extensions
-            if ext_src.is_dir():
-                ext_dst = bin_dir / "distribution" / "extensions"
-                ext_dst.mkdir(parents=True, exist_ok=True)
-                for xpi in sorted(ext_src.glob("*.xpi")):
-                    shutil.copy2(xpi, ext_dst / xpi.name)
-                    print(f"  {repo.name}/{(ext_dst / xpi.name).relative_to(repo)}")
-                    copied += 1
+        if self.ext_src.is_dir():
+            ext_dst = bin_dir / "distribution" / "extensions"
+            ext_dst.mkdir(parents=True, exist_ok=True)
+            xpis = sorted(self.ext_src.glob("*.xpi"))
+            xpi_names = {x.name for x in xpis}
+            for stale in sorted(f for f in ext_dst.glob("*.xpi") if f.name not in xpi_names):
+                try:
+                    stale.unlink()
+                except OSError as exc:
+                    raise PrefGenerationError(f"Failed removing stale XPI {stale}: {exc}") from exc
+                LOG.info("  DELETE %s/%s", repo.name, stale.relative_to(repo))
+            for xpi in xpis:
+                self._copy_artifact(xpi, ext_dst / xpi.name, repo)
+                copied += 1
+        return copied
 
-    if not copied:
-        print("  No obj-* found (build Firefox first)")
-    return copied > 0
+    def sync(self) -> bool:
+        if not self.output_file.is_file():
+            raise PrefGenerationError(f"Generated template missing: {self.output_file}")
+
+        copied = 0
+        for repo in self.repos:
+            if not repo.is_dir():
+                LOG.debug("Repo path does not exist, skipping: %s", repo)
+                continue
+            for obj_dir in sorted(repo.glob("obj-*")):
+                if obj_dir.is_dir():
+                    copied += self._sync_bin_dir(repo, obj_dir / "dist" / "bin")
+
+        if copied == 0:
+            LOG.info("No obj-* build directory found (build Firefox first)")
+        return copied > 0
 
 
 # ---------------------------------------------------------------------------
-# Main
+# CLI & Main
 # ---------------------------------------------------------------------------
 
-def main():
-    dry = "--dry" in sys.argv
-
-    print("--- Generate prefs-template.js ---")
-    sources = load_prefs_files()
-    find_duplicates(sources)
-
-    total = sum(len(s["preferences"]) for s in sources.values())
-    patch_count = sum(
-        sum(1 for k in s["preferences"] if k.startswith("patch."))
-        for s in sources.values()
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Generate prefs-template.js from *prefs.json and sync build artifacts."
     )
-    print(f"  {len(sources)} files, {total} prefs ({patch_count} patch.*)")
+    parser.add_argument(
+        "--dry", "--dry-run",
+        dest="dry",
+        action="store_true",
+        help="Generate prefs-template.js only; skip copying into obj-*/dist/bin/.",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat duplicate preference keys across *prefs.json files as an error.",
+    )
+    parser.add_argument(
+        "-v", "--verbose",
+        action="store_true",
+        help="Enable debug logging.",
+    )
+    return parser
 
-    content = render_template(sources)
-    write_template(content)
-    print(f"  -> {OUTPUT_FILE.relative_to(LACUNA_DIR)} ({len(content.splitlines())} lines)")
 
-    if not dry:
-        print("")
-        print("--- Copy to builds ---")
-        copy_to_builds()
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(levelname)-7s %(message)s",
+    )
 
-    print("")
-    print(f"Done: {total} prefs, {patch_count} patch.*")
+    try:
+        LOG.info("--- Generate prefs-template.js ---")
+        catalog = PrefCatalog.load(PATCH_DIR)
+        catalog.find_duplicates(strict=args.strict)
+
+        LOG.info("Loaded %d file(s), %d prefs (%d patch.*)", len(catalog.sources), catalog.total_prefs, catalog.patch_pref_count)
+        content = PrefTemplateRenderer().write(catalog, OUTPUT_FILE)
+        LOG.info("Wrote %s (%d lines)", OUTPUT_FILE.relative_to(LACUNA_DIR), len(content.splitlines()))
+
+        if not args.dry:
+            LOG.info("--- Copy to builds ---")
+            BuildArtifactSyncer(PATCH_DIR, OUTPUT_FILE, FIREFOX_REPOS).sync()
+
+        LOG.info("Done: %d prefs, %d patch.*", catalog.total_prefs, catalog.patch_pref_count)
+        return 0
+    except PrefGenerationError as exc:
+        LOG.error("%s", exc)
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,0 +1,19 @@
+{
+  "description": "Hide disabled Settings categories when their underlying feature prefs are off",
+  "category": "ui",
+  "directory": "200-ui",
+  "preferences": {
+    "patch.ui.preferences.sync.hide": {
+      "value": true,
+      "description": "Hide Account and Sync settings category when identity.fxaccounts.enabled is false."
+    },
+    "patch.ui.preferences.passwords.hide": {
+      "value": true,
+      "description": "Hide Passwords and Autofill settings category when signon and formautofill are disabled."
+    },
+    "patch.ui.preferences.ai.hide": {
+      "value": true,
+      "description": "Hide AI Controls settings category when browser.ai.control.default is blocked."
+    }
+  }
+}

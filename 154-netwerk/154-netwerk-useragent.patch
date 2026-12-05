@@ -1,8 +1,8 @@
 diff --git a/netwerk/protocol/http/nsHttpHandler.cpp b/netwerk/protocol/http/nsHttpHandler.cpp
-index 79e9310e05..feb408e7b6 100644
+index d7c4ee4d66f..b1ce89d8b41 100644
 --- a/netwerk/protocol/http/nsHttpHandler.cpp
 +++ b/netwerk/protocol/http/nsHttpHandler.cpp
-@@ -111,9 +111,8 @@
+@@ -117,9 +117,8 @@
  #include "mozilla/net/HttpChannelChild.h"
  
  #define UA_PREF_PREFIX "general.useragent."
@@ -14,7 +14,7 @@ index 79e9310e05..feb408e7b6 100644
  
  #define HTTP_PREF_PREFIX "network.http."
  #define INTL_ACCEPT_LANGUAGES "intl.accept_languages"
-@@ -953,7 +952,8 @@ void nsHttpHandler::BuildUserAgent() {
+@@ -1066,7 +1065,8 @@ void nsHttpHandler::BuildUserAgent() {
    mUserAgent += '/';
    mUserAgent += mProductSub;
  

@@ -1,70 +1,77 @@
 diff --git a/services/settings/Utils.sys.mjs b/services/settings/Utils.sys.mjs
-index cbdf07bcda..82a8db75a6 100644
+index 76f69ab74eb..bfdabd74b97 100644
 --- a/services/settings/Utils.sys.mjs
 +++ b/services/settings/Utils.sys.mjs
-@@ -97,6 +97,11 @@ const _cdnURLs = {};
+@@ -99,6 +99,12 @@ const _cdnURLs = {};
  
  export var Utils = {
    get SERVER_URL() {
-+    // LACUNA PATCH: Disable RemoteSettings via pref
++    // LACUNA PATCH: Disable Remote Settings server through the existing master
 +    if (Services.prefs.getBoolPref("patch.services.settings.enabled", true)) {
-+      return "https://%.invalid";  // Return invalid URL to prevent all RemoteSettings connections
++      return "https://%.invalid";
 +    }
 +    // END LACUNA PATCH
-     return lazy.allowServerURLOverride
-       ? lazy.gServerURL
-       : AppConstants.REMOTE_SETTINGS_SERVER_URL;
-@@ -133,6 +138,12 @@ export var Utils = {
-   },
++
+     return lazy.allowServerURL
+       ? // eslint-disable-next-line mozilla/valid-lazy
+         lazy.gServerURL
+@@ -113,6 +119,12 @@ export var Utils = {
+   log,
  
-   get LOAD_DUMPS() {
-+    // LACUNA PATCH: Force local dumps when RS disabled or fallback active
-+    if (Services.prefs.getBoolPref("patch.services.settings.enabled", true) ||
-+        Services.prefs.getBoolPref("patch.services.settings.fallback.enabled", true)) {
+   get shouldSkipRemoteActivity() {
++    // LACUNA PATCH: Stop Remote Settings activity through the existing master
++    if (Services.prefs.getBoolPref("patch.services.settings.enabled", true)) {
 +      return true;
 +    }
 +    // END LACUNA PATCH
++
+     if (
+       (lazy.isRunningTests || Cu.isInAutomation) &&
+       this.SERVER_URL == "data:,#remote-settings-dummy/v1"
+@@ -143,6 +155,15 @@ export var Utils = {
+   },
+ 
+   get LOAD_DUMPS() {
++    // LACUNA PATCH: Preserve local dumps when Remote Settings protection is active
++    if (
++      Services.prefs.getBoolPref("patch.services.settings.enabled", true) ||
++      Services.prefs.getBoolPref("patch.services.settings.fallback.enabled", true)
++    ) {
++      return true;
++    }
++    // END LACUNA PATCH
++
      // Load dumps only if pulling data from the production server, or in tests.
      return (
-       this.SERVER_URL == AppConstants.REMOTE_SETTINGS_SERVER_URL ||
-
-diff --git a/toolkit/components/search/SearchUtils.sys.mjs b/toolkit/components/search/SearchUtils.sys.mjs
-index 92bff60895..3ee4a915c5 100644
---- a/toolkit/components/search/SearchUtils.sys.mjs
-+++ b/toolkit/components/search/SearchUtils.sys.mjs
-@@ -179,16 +179,26 @@ export var SearchUtils = {
-     SEARCH_FORM: "searchform",
-   },
- 
--  ENGINES_URLS: {
--    "prod-main":
--      "https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/search-config/records",
--    "prod-preview":
--      "https://firefox.settings.services.mozilla.com/v1/buckets/main-preview/collections/search-config/records",
--    "stage-main":
--      "https://firefox.settings.services.allizom.org/v1/buckets/main/collections/search-config/records",
--    "stage-preview":
--      "https://firefox.settings.services.allizom.org/v1/buckets/main-preview/collections/search-config/records",
-+  // LACUNA PATCH: Block search engine config remote fetching
-+  get ENGINES_URLS() {
-+    const blocked = !Services.prefs.getBoolPref(
-+      "patch.services.settings.enabled",
-+      false
-+    );
-+    return {
-+      "prod-main": blocked
-+        ? "https://%.invalid"
-+        : "https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/search-config/records",
-+      "prod-preview": blocked
-+        ? "https://%.invalid"
-+        : "https://firefox.settings.services.mozilla.com/v1/buckets/main-preview/collections/search-config/records",
-+      "stage-main":
-+        "https://firefox.settings.services.allizom.org/v1/buckets/main/collections/search-config/records",
-+      "stage-preview":
-+        "https://firefox.settings.services.allizom.org/v1/buckets/main-preview/collections/search-config/records",
-+    };
-   },
-+  // END LACUNA PATCH
- 
-   // The following constants are left undocumented in nsISearchService.idl
-   // For the moment, they are meant for testing/debugging purposes only.
+       AppConstants.REMOTE_SETTINGS_SERVER_URLS.includes(this.SERVER_URL) ||
+diff --git a/toolkit/modules/RustSharedRemoteSettingsService.sys.mjs b/toolkit/modules/RustSharedRemoteSettingsService.sys.mjs
+index cfcd3b0803c..c01b9d15951 100644
+--- a/toolkit/modules/RustSharedRemoteSettingsService.sys.mjs
++++ b/toolkit/modules/RustSharedRemoteSettingsService.sys.mjs
+@@ -114,6 +114,11 @@ class _SharedRemoteSettingsService {
+    * Sync server data for all active clients
+    */
+   async sync() {
++    // LACUNA PATCH: Skip Rust shared Remote Settings sync when remote activity is disabled
++    if (Utils.shouldSkipRemoteActivity) {
++      return;
++    }
++    // END LACUNA PATCH
+     // TODO (1966163): Hook this up to a timer.  There's currently no mechanism that calls this.
+     await this.#rustService.sync();
+   }
+@@ -160,6 +165,14 @@ class _SharedRemoteSettingsService {
+     //
+     // * In contrast, `RemoteSettingsService::update_config` returns the error
+     //   when it parses a cannot-be-a-base `config.server.url`.
++    // LACUNA PATCH: Pass custom invalid server URL instead of null so Rust does not fall back to production
++    if (
++      Services.prefs.getBoolPref("patch.services.settings.enabled", true) &&
++      url != "data:,#remote-settings-dummy/v1"
++    ) {
++      return new RemoteSettingsServer.Custom({ url });
++    }
++    // END LACUNA PATCH
+     return !Utils.shouldSkipRemoteActivity || url != Utils.SERVER_URL
+       ? new RemoteSettingsServer.Custom({ url })
+       : null;

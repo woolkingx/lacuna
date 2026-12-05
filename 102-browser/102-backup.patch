@@ -1,0 +1,68 @@
+diff --git a/browser/components/backup/BackupService.sys.mjs b/browser/components/backup/BackupService.sys.mjs
+index a070c9cd5ed..bf9157f10a9 100644
+--- a/browser/components/backup/BackupService.sys.mjs
++++ b/browser/components/backup/BackupService.sys.mjs
+@@ -1323,7 +1323,14 @@ export class BackupService extends EventTarget {
+     }
+ 
+     // If there is unsent restore telemetry, send it now.
+-    GleanPings.profileRestore.submit();
++    // LACUNA PATCH: Keep init/recovery processing but block uninitiated diagnostics.
++    if (!Services.prefs.getBoolPref(
++      "patch.browser.backup.init-diagnostics.enabled",
++      true
++    )) {
++      GleanPings.profileRestore.submit();
++    }
++    // END LACUNA PATCH
+ 
+     this.#instance = new BackupService(BackupResources);
+ 
+@@ -1386,6 +1393,15 @@ export class BackupService extends EventTarget {
+     this.#postRecoveryResolver = resolve;
+     this.#backupWriteAbortController = new AbortController();
+     this.#regenerationDebouncer = new lazy.DeferredTask(async () => {
++      // LACUNA PATCH: Do not regenerate or clean archives without user action.
++      if (Services.prefs.getBoolPref(
++        "patch.browser.backup.regeneration.enabled",
++        true
++      )) {
++        return;
++      }
++      // END LACUNA PATCH
++
+       if (
+         !this.#backupWriteAbortController.signal.aborted &&
+         this.archiveEnabledStatus.enabled
+@@ -4064,7 +4080,14 @@ export class BackupService extends EventTarget {
+             null,
+             "browser-backup-restored-profile-telemetry-set"
+           );
+-          GleanPings.postProfileRestore.submit();
++          // LACUNA PATCH: Keep post-recovery processing but block its diagnostics ping.
++          if (!Services.prefs.getBoolPref(
++            "patch.browser.backup.init-diagnostics.enabled",
++            true
++          )) {
++            GleanPings.postProfileRestore.submit();
++          }
++          // END LACUNA PATCH
+         } else {
+           let resourceClass = this.#resources.get(resourceKey);
+           if (!resourceClass) {
+@@ -4394,6 +4417,15 @@ export class BackupService extends EventTarget {
+    * @returns {Promise<undefined>}
+    */
+   async takeMeasurements() {
++    // LACUNA PATCH: Do not collect profile measurements during idle activity.
++    if (Services.prefs.getBoolPref(
++      "patch.browser.backup.measurements.enabled",
++      true
++    )) {
++      return;
++    }
++    // END LACUNA PATCH
++
+     lazy.logConsole.debug("Taking Telemetry measurements");
+ 
+     // We'll start by taking some basic BackupService state measurements.

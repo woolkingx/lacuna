@@ -1,0 +1,26 @@
+diff --git a/dom/media/mediasession/MediaMetadata.cpp b/dom/media/mediasession/MediaMetadata.cpp
+index 6e042b87f29..5ea92210a64 100644
+--- a/dom/media/mediasession/MediaMetadata.cpp
++++ b/dom/media/mediasession/MediaMetadata.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "mozilla/dom/MediaMetadata.h"
+ 
++#include "mozilla/Preferences.h"
+ #include "mozilla/dom/Document.h"
+ #include "mozilla/dom/MediaSessionBinding.h"
+ #include "mozilla/dom/ReferrerInfo.h"
+@@ -150,6 +151,13 @@ void MediaMetadata::SetArtwork(JSContext* aCx,
+ 
+ RefPtr<MediaMetadataBasePromise> MediaMetadata::FetchArtwork(
+     const MediaMetadataBase& aMetadata, Document* aDoc, const size_t aIndex) {
++  // LACUNA PATCH: Block MediaSession artwork network fetch when enabled
++  if (mozilla::Preferences::GetBool("patch.dom.mediasession.enabled", true)) {
++    LOG("FetchArtwork disabled by Lacuna patch.");
++    return MediaMetadataBasePromise::CreateAndResolve(aMetadata, __func__);
++  }
++  // END LACUNA PATCH
++
+   if (aIndex >= aMetadata.mArtwork.Length()) {
+     // No image loaded successfully, but still resolve without
+     // any image data.

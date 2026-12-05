@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lacuna.local/schemas/todo-frontmatter.schema.json",
+  "title": "Lacuna todo.md YAML front-matter",
+  "description": "Required + optional fields for the YAML block at the top of every {N}-{dir}/{N}-{dir}-{module}-todo.md file. Source of truth: docs/handbook/schema.md § YAML schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["number", "directory", "module", "status", "last_updated"],
+  "properties": {
+    "number": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 999,
+      "description": "Directory number prefix. 100-series = custom, 1xx = source-mirror (alphabetical with Firefox source tree), 2xx = project-specific."
+    },
+    "directory": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Directory slug without numeric prefix. Lowercase ASCII, hyphen-separated."
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Module slug within the directory. Lowercase ASCII, hyphen-separated."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "audit_pending",
+        "no_patch_needed",
+        "prefs_only",
+        "patch_created",
+        "module_disabled",
+        "disabled",
+        "superseded",
+        "completed"
+      ],
+      "description": "Lifecycle state. See docs/handbook/schema.md for definitions."
+    },
+    "patch_file": {
+      "oneOf": [
+        {"type": "string", "pattern": "^[0-9a-z][a-z0-9._-]*\\.patch(\\.disabled)?$"},
+        {"type": "string", "const": "none"},
+        {"type": "null"}
+      ],
+      "description": "Optional. Filename of the corresponding *.patch file in the same directory. Suffix .disabled marks an archived/inactive patch. Literal 'none' or null permitted for prefs-only / no-patch-needed modules."
+    },
+    "last_updated": {
+      "type": "string",
+      "description": "ISO 8601 date or datetime (normalized to string by the validator). Must bump on every modification to this todo.md or its sibling .patch/.json."
+    },
+    "patch_created": {
+      "type": "string",
+      "description": "Optional. Date the patch was first created (ISO 8601, normalized to string)."
+    },
+    "patch_updated": {
+      "type": "string",
+      "description": "Optional. ISO 8601 date — supersedes last_updated when explicit patch-only revision tracking is needed. Rare; prefer last_updated."
+    },
+    "security_audit": {
+      "type": "string",
+      "description": "Optional. Free-text reference to a security audit doc / pass marker. Schema-tracked because used in 21+ todos."
+    }
+  }
+}

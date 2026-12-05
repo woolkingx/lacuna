@@ -1,0 +1,15 @@
+{
+  "name": "lacuna-tests",
+  "version": "0.0.1",
+  "description": "Lacuna test harness — Selenium + geckodriver + Marionette",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "echo": "node fingerprint_echo.mjs"
+  },
+  "dependencies": {
+    "selenium-webdriver": "^4.27.0",
+    "yaml": "^2.6.1"
+  }
+}

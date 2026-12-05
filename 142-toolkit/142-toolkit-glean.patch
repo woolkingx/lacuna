@@ -1,0 +1,34 @@
+diff --git a/toolkit/components/glean/src/init/viaduct_uploader.rs b/toolkit/components/glean/src/init/viaduct_uploader.rs
+index e07ff326e03..31d826afdde 100644
+--- a/toolkit/components/glean/src/init/viaduct_uploader.rs
++++ b/toolkit/components/glean/src/init/viaduct_uploader.rs
+@@ -39,6 +39,13 @@ impl PingUploader for ViaductUploader {
+             return UploadResult::done();
+         }
+ 
++        // LACUNA PATCH: Unconditionally block Glean upload when disable_upload is enabled
++        if cfg!(feature = "disable_upload") {
++            log::info!("FOG Ping uploader faking success (disabled by Lacuna)");
++            return UploadResult::http_status(200);
++        }
++        // END LACUNA PATCH
++
+         let debug_tagged = upload_request
+             .headers
+             .iter()
+diff --git a/toolkit/library/rust/gkrust-features.mozbuild b/toolkit/library/rust/gkrust-features.mozbuild
+index a3f1cc35736..47c0f621ab6 100644
+--- a/toolkit/library/rust/gkrust-features.mozbuild
++++ b/toolkit/library/rust/gkrust-features.mozbuild
+@@ -57,8 +57,9 @@ if CONFIG["MOZ_WEBRTC"]:
+ # We need to tell Glean it is being built with Gecko.
+ gkrust_features += ["glean_with_gecko"]
+ 
+-if not CONFIG["MOZILLA_OFFICIAL"]:
+-    gkrust_features += ["glean_disable_upload"]
++# LACUNA PATCH: Unconditionally disable Glean upload at compile time
++#if not CONFIG["MOZILLA_OFFICIAL"]:
++gkrust_features += ["glean_disable_upload"]
+ 
+ if CONFIG["MOZ_ENABLE_DBUS"]:
+     gkrust_features += ["with_dbus"]

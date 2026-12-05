@@ -1,8 +1,16 @@
 {
-  "description": "Privacy preferences for identity",
+  "description": "Disable FxAccounts/Sync and clear FxA/pairing/tokenserver endpoints for defense-in-depth",
   "category": "identity",
   "directory": "134-services",
   "preferences": {
-    "identity.fxaccounts.enabled": false
+    "identity.fxaccounts.enabled": false,
+    "identity.fxaccounts.pairing.enabled": false,
+    "identity.fxaccounts.auth.uri": "",
+    "identity.fxaccounts.remote.root": "",
+    "identity.fxaccounts.remote.profile.uri": "",
+    "identity.fxaccounts.remote.oauth.uri": "",
+    "identity.fxaccounts.remote.pairing.uri": "",
+    "identity.sync.tokenserver.uri": "",
+    "identity.fxaccounts.autoconfig.uri": ""
   }
 }

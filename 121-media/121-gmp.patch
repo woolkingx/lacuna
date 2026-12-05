@@ -1,8 +1,8 @@
 diff --git a/toolkit/modules/GMPInstallManager.sys.mjs b/toolkit/modules/GMPInstallManager.sys.mjs
-index 2299f3b9c3..701307b845 100644
+index 347c35ec576..17e2296df58 100644
 --- a/toolkit/modules/GMPInstallManager.sys.mjs
 +++ b/toolkit/modules/GMPInstallManager.sys.mjs
-@@ -338,6 +338,14 @@ GMPInstallManager.prototype = {
+@@ -287,6 +287,14 @@ GMPInstallManager.prototype = {
        return Promise.reject({ type: "alreadycalled" });
      }
  

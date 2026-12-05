@@ -13,6 +13,11 @@
     "extensions.htmlaboutaddons.recommendations.enabled": false,
     "xpinstall.signatures.required": false,
     "extensions.langpacks.signatures.required": false,
-    "privacy.resistFingerprinting.block_mozAddonManager": false
+    "privacy.resistFingerprinting.block_mozAddonManager": false,
+    "extensions.webextensions.restrictedDomains": "",
+    "extensions.quarantinedDomains.enabled": false,
+    "extensions.postDownloadThirdPartyPrompt": false,
+    "extensions.webcompat-reporter.enabled": false,
+    "extensions.systemAddon.update.url": ""
   }
 }

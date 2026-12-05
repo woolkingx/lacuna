@@ -10,6 +10,7 @@
     "network.predictor.enable-prefetch": false,
     "network.http.network_error_logging.enabled": false,
     "network.http.idempotencyKey.enabled": false,
+    "network.http.dictionaries.enable": false,
     "network.trr.use_ohttp": false,
     "network.proxy.allow_bypass": false,
     "network.proxy.failover_direct": false,
@@ -20,6 +21,13 @@
     "network.http.speculative-parallel-limit": 0,
     "network.trr.mode": 5,
     "network.dns.disablePrefetch": true,
-    "network.IDN_show_punycode": true
+    "network.dns.disablePrefetchFromHTTPS": true,
+    "network.IDN_show_punycode": true,
+    "network.http.microsoft-entra-sso.enabled": false,
+    "network.http.windows-sso.enabled": false,
+    "network.file.disable_unc_paths": true,
+    "network.early-hints.preconnect.max_connections": 0,
+    "network.http.referer.XOriginTrimmingPolicy": 2,
+    "network.http.http3.enable_0rtt": false
   }
 }

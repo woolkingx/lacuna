@@ -1,31 +1,33 @@
 diff --git a/browser/components/asrouter/modules/ASRouter.sys.mjs b/browser/components/asrouter/modules/ASRouter.sys.mjs
-index 10dae0d1e3..aea925c270 100644
+index d241728d5da..267587a1d42 100644
 --- a/browser/components/asrouter/modules/ASRouter.sys.mjs
 +++ b/browser/components/asrouter/modules/ASRouter.sys.mjs
-@@ -171,6 +171,14 @@ export const MessageLoaderUtils = {
+@@ -223,6 +223,14 @@ export const MessageLoaderUtils = {
     * @returns {Promise} resolves with an array of messages, or an empty array if none could be fetched
     */
    async _remoteLoader(provider, options) {
 +    // LACUNA PATCH: Low-level network exit interception
-+    // Control remote HTTP message fetching from Mozilla servers
++    // Control remote HTTP message fetching from Mozilla servers.
 +    if (Services.prefs.getBoolPref("patch.browser.asrouter.enabled", true)) {
-+      this.logger.info("ASRouter remote loader disabled by Lacuna patch");
-+      return [];  // Return empty array, do not affect other logic
++      this?.logger?.info("ASRouter remote loader disabled by Lacuna patch");
++      return [];
 +    }
 +    // END LACUNA PATCH
 +
      let remoteMessages = [];
      if (provider.url) {
        const allCached = await MessageLoaderUtils._remoteLoaderCache(
-@@ -283,6 +291,14 @@ export const MessageLoaderUtils = {
+@@ -335,6 +343,16 @@ export const MessageLoaderUtils = {
     *                              empty array if none could be fetched
     */
    async _remoteSettingsLoader(provider, options) {
 +    // LACUNA PATCH: Low-level network exit interception
-+    // Control RemoteSettings synchronization from Mozilla servers
++    // Control ASRouter Remote Settings message and attachment fetching.
 +    if (Services.prefs.getBoolPref("patch.browser.asrouter.enabled", true)) {
-+      this.logger.info("ASRouter RemoteSettings loader disabled by Lacuna patch");
-+      return [];  // Return empty array, do not affect other logic
++      this?.logger?.info(
++        "ASRouter Remote Settings loader disabled by Lacuna patch"
++      );
++      return [];
 +    }
 +    // END LACUNA PATCH
 +

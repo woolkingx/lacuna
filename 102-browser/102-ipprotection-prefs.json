@@ -1,0 +1,14 @@
+{
+  "description": "Disable Firefox IP Protection (Mozilla VPN) integration, callouts, and guardian endpoint",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "browser.ipProtection.enabled": false,
+    "browser.ipProtection.optedOut": true,
+    "browser.ipProtection.blockIPProtectionCallouts": true,
+    "browser.ipProtection.upgradeNotAvailable": true,
+    "browser.ipProtection.guardian.endpoint": "",
+    "browser.contentblocking.report.vpn.enabled": false,
+    "browser.contentblocking.report.hide_vpn_banner": true
+  }
+}

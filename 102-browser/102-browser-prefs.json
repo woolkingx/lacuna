@@ -15,7 +15,10 @@
       "value": true,
       "description": "Prevents Firefox from auto-detecting your region via network requests. Region is hardcoded to US."
     },
-    "patch.browser.region.hardcoded": "US",
+    "patch.browser.region.hardcoded": {
+      "value": "US",
+      "description": "Hardcoded region code used when region network detection is blocked (avoids timezone/GeoIP leakage)."
+    },
     "patch.browser.topsites.enabled": {
       "value": true,
       "description": "Blocks Top Sites from fetching remote tile data and contile sponsored content."
@@ -31,7 +34,6 @@
     "browser.topsites.useRemoteSetting": false,
     "browser.topsites.contile.endpoint": "",
     "browser.urlbar.merino.endpointURL": "",
-    "browser.newtabpage.activity-stream.discoverystream.enabled": false,
     "browser.places.speculativeConnect.enabled": false,
     "browser.topsites.contile.enabled": false,
     "browser.urlbar.speculativeConnect.enabled": false,
@@ -72,6 +74,29 @@
     "browser.ml.enable": false,
     "browser.ml.linkPreview.enabled": false,
     "browser.ml.linkPreview.longPress": false,
+    "browser.ml.linkPreview.optin": false,
+    "browser.ml.pageAssist.enabled": false,
+    "browser.smartwindow.enabled": false,
+    "browser.smartwindow.worldcup.enabled": false,
+    "browser.smartwindow.memories.generateFromHistory": false,
+    "browser.smartwindow.memories.generateFromConversation": false,
+    "browser.tabs.groups.smart.optin": false,
+    "browser.urlbar.quicksuggest.mlEnabled": false,
+    "extensions.ml.enabled": false,
+    "extensions.formautofill.useml": false,
+    "extensions.htmlaboutaddons.local_model_management": false,
+    "places.semanticHistory.featureGate": false,
+    "places.semanticHistory.smartwindow.featureGate": false,
+    "pdfjs.enableGuessAltText": false,
+    "pdfjs.enableAltTextModelDownload": false,
+    "patch.browser.genai-hardening.enabled": {
+      "value": true,
+      "description": "Blocks browser AI initialization, AI tools, and AI-owned metadata requests."
+    },
+    "patch.toolkit.ml.enabled": {
+      "value": true,
+      "description": "Blocks machine-learning model downloads and remote owner icons."
+    },
     "browser.eme.ui.enabled": false,
     "browser.search.suggest.ohttp.enabled": false,
     "browser.urlbar.quicksuggest.enabled": false,
@@ -101,11 +126,48 @@
     "browser.backup.template.fallback-download.aurora": "",
     "browser.backup.template.fallback-download.nightly": "",
     "browser.backup.template.fallback-download.esr": "",
-    "patch.browser.taskbar.previews.favicon.network": {
+    "patch.browser.backup.measurements.enabled": {
       "value": true,
-      "description": "Blocks taskbar thumbnail previews from making network requests to fetch favicons."
+      "description": "Blocks uninitiated idle Backup measurement reads and metric recording."
+    },
+    "patch.browser.backup.regeneration.enabled": {
+      "value": true,
+      "description": "Blocks uninitiated Backup regeneration from entering archive creation or cleanup."
+    },
+    "patch.browser.backup.init-diagnostics.enabled": {
+      "value": true,
+      "description": "Blocks init-triggered Backup diagnostic ping submission while preserving initialization and recovery processing."
     },
     "browser.tabs.cardPreview.enabled": false,
-    "browser.sessionstore.privacy_level": 2
+    "browser.sessionstore.privacy_level": 2,
+    "browser.preonboarding.enabled": false,
+    "browser.promo.pin.enabled": false,
+    "browser.vpn_promo.enabled": false,
+    "browser.preferences.moreFromMozilla": false,
+    "browser.uitour.url": "",
+    "browser.send_pings": false,
+    "browser.safebrowsing.provider.google5.enabled": false,
+    "browser.safebrowsing.provider.google5.gethashURL": "",
+    "browser.safebrowsing.provider.google5.updateURL": "",
+    "browser.safebrowsing.provider.google5.reportURL": "",
+    "browser.safebrowsing.provider.google5.reportPhishMistakeURL": "",
+    "browser.safebrowsing.provider.google5.reportMalwareMistakeURL": "",
+    "browser.safebrowsing.provider.google5.advisoryURL": "",
+    "browser.ai.control.default": "blocked",
+    "browser.ai.control.linkPreviewKeyPoints": "blocked",
+    "browser.ai.control.pdfjsAltText": "blocked",
+    "browser.ai.control.sidebarChatbot": "blocked",
+    "browser.ai.control.smartTabGroups": "blocked",
+    "browser.ai.control.smartWindow": "blocked",
+    "browser.ai.control.translations": "blocked",
+    "browser.ml.chat.menu": false,
+    "browser.ml.chat.page": false,
+    "browser.ml.chat.page.footerBadge": false,
+    "browser.ml.chat.page.menuBadge": false,
+    "browser.ml.chat.shortcuts.smartwindow": false,
+    "browser.tabs.groups.smart.searchTopicEnabled": false,
+    "browser.search.visualSearch.featureGate": false,
+    "browser.crashReports.onDemand": false,
+    "browser.crashReports.cleanupCheck.enabled": false
   }
 }

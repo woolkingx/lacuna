@@ -1,3 +1,8 @@
 {
-  "network.http.addonOriginBehavior": 0
+  "description": "Control extension Origin header UUID leakage",
+  "category": "netwerk",
+  "directory": "154-netwerk",
+  "preferences": {
+    "network.http.addonOriginBehavior": 0
+  }
 }

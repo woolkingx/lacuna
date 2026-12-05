@@ -44,8 +44,12 @@ ac_add_options --disable-default-browser-agent
 ## 8. 家長控制（Parental Controls）
 ac_add_options --disable-parental-controls
 
-## 9. Necko WiFi 掃描器 - Windows Geolocation 依賴，無法禁用
-# ac_add_options --disable-necko-wifi
+## 9. Necko WiFi 掃描器
+ac_add_options --disable-necko-wifi
+
+## 10. 語音功能（WebSpeech / Speech Dispatcher）
+ac_add_options --disable-webspeech
+ac_add_options --disable-synth-speechd
 
 ## 10. 除錯相關（Debug）
 ac_add_options --disable-debug

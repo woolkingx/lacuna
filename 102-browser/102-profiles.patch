@@ -1,0 +1,52 @@
+diff --git a/browser/components/profiles/SelectableProfileService.sys.mjs b/browser/components/profiles/SelectableProfileService.sys.mjs
+index a4c182437f9..6549dcef2f4 100644
+--- a/browser/components/profiles/SelectableProfileService.sys.mjs
++++ b/browser/components/profiles/SelectableProfileService.sys.mjs
+@@ -426,6 +426,10 @@ class SelectableProfileServiceClass extends EventEmitter {
+   }
+ 
+   #getEnabledState() {
++    if (!Services.prefs.getBoolPref("patch.browser.profiles.enabled", true)) {
++      return false;
++    }
++
+     if (!Services.policies.isAllowed("profileManagement")) {
+       return false;
+     }
+@@ -554,6 +558,10 @@ class SelectableProfileServiceClass extends EventEmitter {
+       return;
+     }
+ 
++    if (!Services.prefs.getBoolPref("patch.browser.profiles.enabled", true)) {
++      return;
++    }
++
+     this.#profileService = ProfilesDatastoreService.toolkitProfileService;
+ 
+     this.#storeID = await ProfilesDatastoreService.storeID;
+diff --git a/toolkit/profile/ProfilesDatastoreService.sys.mjs b/toolkit/profile/ProfilesDatastoreService.sys.mjs
+index 480a915151d..6afb0ab3368 100644
+--- a/toolkit/profile/ProfilesDatastoreService.sys.mjs
++++ b/toolkit/profile/ProfilesDatastoreService.sys.mjs
+@@ -454,6 +454,10 @@ class ProfilesDatastoreServiceClass {
+       return;
+     }
+ 
++    if (!Services.prefs.getBoolPref("patch.browser.profiles.enabled", true)) {
++      return;
++    }
++
+     // We read the store ID from prefs but in early startup (for example in the profile selector)
+     // this is not available so we get it from the current profile.
+     this.#storeID = Services.startup.startingUp
+@@ -489,6 +493,10 @@ class ProfilesDatastoreServiceClass {
+   }
+ 
+   async getStartupMigrationConnection() {
++    if (!Services.prefs.getBoolPref("patch.browser.profiles.enabled", true)) {
++      return null;
++    }
++
+     if (!lazy.MigrationUtils?.isStartupMigration) {
+       return null;
+     }

@@ -1,203 +1,89 @@
-# Lacuna
+# Lacuna Browser
 
-A privacy-focused Firefox build. Windows + Linux.
+A privacy-focused Firefox ESR build. Windows + Linux. The browser connects to the internet when you tell it to, not on its own.
 
-Lacuna patches Firefox ESR to remove outbound network activity that happens without explicit user action. The core principle: **the browser connects to the internet when you tell it to, not on its own.**
-
----
-
-## Features
-
-- **Zero background connections** — no telemetry, no pings, no auto-sync, no region detection. Silent until you click.
-- **235 privacy prefs** — every known Firefox phone-home disabled at startup via `prefs-template.js`.
-- **31 source patches** — code-level blocks on telemetry, Normandy, safe browsing, ASRouter, GMP, and more.
-- **Portable mode** — `data/` directory next to binary = self-contained profile. No install, no registry, fully movable.
-- **Dual platform** — Windows x64 (cross-compile) + Linux x64 (native). Same patches, same prefs.
-- **Bundled extensions** — uBlock Origin, containTAB pre-installed on first launch.
-- **Per-patch toggle** — every patch has an on/off switch in `about:preferences#lacuna`.
-- **Unsigned extension support** — install custom or self-built extensions without Mozilla signing. `xpinstall.signatures.required` disabled by default.
-- **Custom branding** — Lacuna name, icon, about dialog. No Firefox branding confusion.
+Lacuna patches Firefox at the source so every outbound request must trace back to an explicit user action. Background telemetry, remote-settings auto-sync, recommendation feeds, region detection, safe-browsing pings, and background updates are all disabled.
 
 ---
 
-## ========== WARNING: REQUIRED EXTENSIONS ==========
+## ⚠️ Required Extensions (NOT optional)
 
-> **Lacuna WITHOUT these extensions is NOT protected.**
->
-> Lacuna patches the **browser**. It does NOT patch the **web**.
-> Without the extensions below, websites track you freely.
+> **Lacuna without these extensions is NOT protected.**
+> Lacuna patches the *browser*. It does NOT patch the *web*.
+> Without these, websites track you freely.
 
 | Extension | Status | Why |
 |-----------|--------|-----|
-| **uBlock Origin** | **MUST INSTALL** | Blocks ads, trackers, malicious scripts. Without this, every website runs whatever JavaScript it wants against you. |
-| **containTAB** | **MUST INSTALL** | Isolates each tab into its own container. Without this, sites share cookies and storage across domains — login tracking, cross-site profiling, all of it. Pairs with ETP Standard to avoid clean-container fingerprinting. |
-
-> **Do not skip uBlock Origin and containTAB.**
-> They are as important as the 235 patches. Lacuna blocks Firefox from phoning home. These extensions block websites from phoning home about you.
+| **uBlock Origin** | **MUST INSTALL** | Blocks ads, trackers, malicious scripts. Without this, every site runs whatever JavaScript it wants. |
+| **containTAB** | **MUST INSTALL** | Isolates each tab into its own container. Without this, sites share cookies and storage across domains. |
 
 Both are bundled in the portable release and auto-installed on first launch.
 
-## =================================================
-
 ---
 
-## Philosophy
+## Quick Start
 
-Most privacy guides focus on configuration — tweaking `about:config`, installing extensions, hoping defaults behave. Lacuna takes a different approach: patch the source.
+### Use a release build
 
-Two rules drive every decision:
+Download the latest release from the public repo. Unzip, run `lacuna.exe` (Windows) or `lacuna` (Linux). Profile lives in `data/` next to the binary (portable).
 
-1. **No unsolicited connections.** Telemetry, remote settings sync, recommendation feeds, update checks, region detection, safe browsing pings — all disabled at the source. If Firefox initiates a network request without you clicking something, it doesn't happen.
-
-2. **On/off over removal.** Where a feature has a UI entry point (manually check for updates, install an extension), the feature is preserved but its automatic trigger is removed. Where there's no user-facing control, the feature is removed entirely.
-
-The result: Firefox behaves like a local application. It fetches what you ask for. Nothing else.
-
----
-
-## What Lacuna patches
-
-| Area | What's blocked |
-|------|---------------|
-| Telemetry | All data submission, Glean, ping sender |
-| Remote Settings | Auto-sync from Mozilla CDN (manual still works) |
-| ASRouter | Campaign messages, CFR recommendations, What's New |
-| New Tab | Discovery Stream / Pocket feed |
-| Extensions | Blocklist auto-update, system addon installs, locale triggers |
-| Search | Remote engine list sync |
-| GMP | Automatic media codec downloads |
-| Region | IP-based region detection |
-| Safe Browsing | Remote list updates |
-| Updates | Background update checks and downloads |
-| Normandy | Remote experiment/feature rollout system |
-| Network | User-Agent simplification, addon origin headers |
-| DOM | `navigator.sendBeacon` (used for tracking) |
-| Fonts | Remote font fingerprint exposure |
-
-235 preferences, 31 patches. All individually toggleable via `about:preferences#lacuna`.
-
----
-
-## What Lacuna does not do
-
-- **Not a Tor browser.** No traffic routing, no anonymity network. Use Tor Browser for that.
-- **Not a hardened config.** Lacuna patches source code; it does not replace a carefully tuned `user.js`.
-
----
-
-## Platforms
-
-| Platform | Binary | Build method |
-|----------|--------|-------------|
-| Windows x64 | `lacuna.exe` | Cross-compile (`--target=x86_64-pc-windows-msvc`) |
-| Linux x64 | `lacuna` | Native build |
-
-Both builds include portable mode, bundled extensions, and 235 privacy prefs.
-
----
-
-## Architecture
-
-```
-firefox-patch/          <- this repo
-├── 1xx-*/              <- source patches by Firefox module
-├── 200-ui/             <- Lacuna preferences pane, branding, extensions
-│   ├── branding/       <- icons + about dialog assets
-│   └── distribution/   <- policies.json + bundled extensions
-├── scripts/
-│   ├── apply_patches.py      <- full deploy to clean ESR tree
-│   ├── regenerate_patches.py <- rebuild .patch files from ESR diff
-│   ├── generate_pane.py      <- generate UI from prefs.json
-│   └── generate_prefs.py     <- generate prefs-template.js + copy to builds
-├── mozconfig               <- Windows cross-compile config
-├── mozconfig.linux         <- Linux native config
-└── README.md
-
-firefox-esr/            <- Firefox ESR 140 source (build target)
-```
-
-### Deploying to a fresh ESR tree
+### Build from source
 
 ```bash
-# Apply all patches + copy UI + append l10n + generate prefs
+# 1. Clone alongside a Firefox ESR 153 checkout
+#    firefox-patch/     <- this repo
+#    firefox-esr-153.x/ <- Firefox ESR source
+
+# 2. Apply patches (4 stages: patch + resources + l10n + prefs)
+cd firefox-patch
 python3 scripts/apply_patches.py
 
-# Dry run (check only, no writes)
-python3 scripts/apply_patches.py --dry
-
-# Specific stages only
-python3 scripts/apply_patches.py --stage 1,2
-```
-
-### Apply stages
-
-| Stage | Content |
-|-------|---------|
-| 1 | Apply .patch files |
-| 2 | Copy resources (mozconfig, branding, icons, UI) |
-| 3 | Append l10n strings |
-| 4 | Generate prefs-template.js + copy to builds + copy extensions |
-
-### Build
-
-```bash
-cd firefox-esr
-
-# Windows (cross-compile)
+# 3. Build — Windows (cross-compile from Linux host)
+cd ../firefox-esr-153.x
 ./mach build
+# Output: obj-x86_64-pc-windows-msvc/dist/bin/lacuna.exe
 
-# Linux (native)
-MOZCONFIG=mozconfig.linux ./mach build
+# 3. Build — Linux (native)
+env MOZCONFIG=mozconfig.linux ./mach build
+# Output: obj-x86_64-pc-linux-gnu/dist/bin/lacuna
 ```
 
-Incremental builds take 10-30 minutes. Full builds several hours.
+Full build: several hours. Incremental: 10–30 minutes.
+
+After `./mach clobber`, always re-run `python3 scripts/apply_patches.py` (all 4 stages) — see the [build traps](.claude/skills/build-patch/references/proof.md).
 
 ---
 
-## Patch conventions
+## What Lacuna is / is not
 
-Guards use a consistent pattern:
-
-```javascript
-// LACUNA PATCH: description
-if (Services.prefs.getBoolPref("patch.module.name.enabled", true)) {
-  return;
-}
-// END LACUNA PATCH
-```
-
-`true` = protection active (default). All patch prefs default to on. Toggle via `about:preferences#lacuna`.
+- **Is**: a Firefox ESR fork with source patches that remove background network activity. Per-patch on/off switches in `about:preferences#lacuna`.
+- **Is not**: a Tor browser (no traffic routing, no anonymity network — use Tor Browser for that).
+- **Is not**: a hardened `user.js`. Lacuna patches *source code*, not just prefs.
 
 ---
 
-## Portable mode
+## Documentation
 
-Lacuna includes a portable profile patch. When a `data/` directory exists next to the executable, Firefox uses it as the profile root instead of the system profile location.
+The full architecture, topology, patch strategy, and per-module decisions live in the handbook:
 
-**Setup:**
-```
-Lacuna/
-├── lacuna.exe        <- (or lacuna on Linux)
-├── data/             <- created automatically on first launch
-│   └── (profile data written here)
-└── ...
-```
-
-All profile data — settings, extensions, history, cookies — stays inside `data/`, making the entire installation self-contained and movable.
-
-This is implemented as a source-level patch to `toolkit/xre/nsXREDirProvider.cpp`, not a wrapper script or `--profile` flag.
-
-> **Note:** The portable patch is always active. If `data/` exists or is creatable, portable mode engages.
+- **[Handbook entry](docs/handbook/README.md)** — chapter map and reader contract
+- **[Doctrine](docs/handbook/doctrine.md)** — four core principles behind every patch
+- **[Topology](docs/handbook/topology.md)** — 55 directories, 5 git worktrees, publish flow
+- **[Modules Index](docs/handbook/modules-index.md)** — all 104 module todo.md files
+- **[Workflow](.claude/skills/build-patch/references/workflow.md)** — dev → build → release cycle
+- **[Proof](.claude/skills/build-patch/references/proof.md)** — build traps and smoke checks
 
 ---
 
 ## Acknowledgements
 
-Lacuna builds on the work of projects that mapped Firefox's privacy landscape:
+Lacuna builds on the work of projects that mapped Firefox's privacy landscape. Per-project audits — what each one does, what Lacuna borrows, what Lacuna rejects — live in the handbook [References chapter](docs/handbook/references.md):
 
-- **[arkenfox user.js](https://github.com/arkenfox/user.js)** — the most thorough `user.js` reference. Lacuna's patch scope was informed by arkenfox's research.
-- **[LibreWolf](https://librewolf.net/)** — a hardened Firefox fork. Demonstrated that maintaining a Firefox fork long-term is viable.
-- **[Konform Browser](https://codeberg.org/konform-browser/source)** — a privacy-focused Firefox fork. Several Lacuna patches were informed by Konform's approach.
+- **[arkenfox user.js](https://github.com/arkenfox/user.js)** — the most thorough `user.js` reference; Lacuna's pref selection was informed by it.
+- **[LibreWolf](https://librewolf.net/)** — hardened Firefox fork; demonstrated long-term forking viability and the `lockPref` defense-in-depth pattern.
+- **[Mullvad Browser](https://mullvad.net/en/browser)** + **[Tor Browser](https://www.torproject.org/)** — fingerprint resistance + isolation primitives that Lacuna selectively borrows (without the anonymity-network surface).
+- **[Konform Browser](https://codeberg.org/konform-browser/source)** — several Lacuna patches were informed by Konform's approach.
+- **[Camoufox](https://camoufox.com)** — referenced as the inverse perspective: it enumerates the fingerprint attack surface that Lacuna defends against.
 
 The fundamental difference: those projects configure Firefox. Lacuna patches it.
 
@@ -205,4 +91,4 @@ The fundamental difference: those projects configure Firefox. Lacuna patches it.
 
 ## Status
 
-Based on Firefox ESR 140.9. Windows x64 + Linux x64.
+Based on Firefox ESR 140.x. Windows x64 + Linux x64. ~235 privacy prefs, ~81 patch modules.

@@ -33,6 +33,13 @@ ac_add_options --disable-updater
 ## Parental Controls
 ac_add_options --disable-parental-controls
 
+## Necko WiFi scanner
+ac_add_options --disable-necko-wifi
+
+## Speech API / Speech Dispatcher
+ac_add_options --disable-webspeech
+ac_add_options --disable-synth-speechd
+
 ## Debug
 ac_add_options --disable-debug
 ac_add_options --disable-debug-symbols

@@ -1,0 +1,11 @@
+{
+  "description": "Privacy preferences for pingsender",
+  "category": "telemetry",
+  "directory": "142-toolkit",
+  "preferences": {
+    "patch.telemetry.pingsender.enabled": {
+      "value": true,
+      "description": "Blocks telemetry ping sender."
+    }
+  }
+}

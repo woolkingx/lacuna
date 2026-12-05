@@ -1,0 +1,30 @@
+diff --git a/toolkit/components/dap/DAPSender.sys.mjs b/toolkit/components/dap/DAPSender.sys.mjs
+index 3e89a4c9434..15e766bf16e 100644
+--- a/toolkit/components/dap/DAPSender.sys.mjs
++++ b/toolkit/components/dap/DAPSender.sys.mjs
+@@ -159,6 +159,12 @@ export const DAPSender = new (class {
+    *   If an OHTTP relay is specified, the reports are uploaded over OHTTP.
+    */
+   async sendDAPMeasurement(task, measurement, options = {}) {
++    // LACUNA PATCH: Block DAP report generation/upload at shared sender layer (covers non-Telemetry callers)
++    if (Services.prefs.getBoolPref("patch.telemetry.dap.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
++
+     try {
+       const controller = new AbortController();
+       lazy.setTimeout(() => controller.abort(), options.timeout ?? 30_000);
+@@ -278,6 +284,12 @@ export const DAPSender = new (class {
+    * @returns {Promise<undefined>} Once the attempt to send the report completes, whether or not it was successful.
+    */
+   async sendReport(leader_endpoint, task_id, report, abortSignal, options) {
++    // LACUNA PATCH: Block DAP network upload at lowest shared exit (covers both OHTTP and fetch)
++    if (Services.prefs.getBoolPref("patch.telemetry.dap.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
++
+     const upload_path = leader_endpoint + "/tasks/" + task_id + "/reports";
+     try {
+       let requestOptions = {

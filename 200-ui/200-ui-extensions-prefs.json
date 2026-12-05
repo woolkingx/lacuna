@@ -4,6 +4,8 @@
   "directory": "200-ui",
   "preferences": {
     "extensions.autoDisableScopes": 0,
-    "extensions.enabledScopes": 15
+    "extensions.enabledScopes": 15,
+    "extensions.webextensions.keepStorageOnUninstall": true,
+    "extensions.webextensions.keepUuidOnUninstall": true
   }
 }

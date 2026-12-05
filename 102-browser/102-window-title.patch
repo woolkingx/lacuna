@@ -1,0 +1,18 @@
+diff --git a/browser/components/tabbrowser/content/tabbrowser.js b/browser/components/tabbrowser/content/tabbrowser.js
+index c42b1a1a8df..851c7eebd3f 100644
+--- a/browser/components/tabbrowser/content/tabbrowser.js
++++ b/browser/components/tabbrowser/content/tabbrowser.js
+@@ -1627,7 +1627,12 @@
+       if (!this.#cachedTitleInfo) {
+         this.#populateTitleCache();
+       }
+-      let contentTitle = this.#determineContentTitle(browser);
++      let contentTitle = Services.prefs.getBoolPref(
++        "patch.browser.window_title.generic",
++        false
++      )
++        ? ""
++        : this.#determineContentTitle(browser);
+       let docElement = document.documentElement;
+       let isTemporaryPrivateWindow =
+         docElement.getAttribute("privatebrowsingmode") == "temporary";

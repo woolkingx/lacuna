@@ -1,0 +1,11 @@
+{
+  "description": "Disable PDF.js AI alt-text, model downloads, and embedded JavaScript while keeping local viewing and editing",
+  "category": "toolkit",
+  "directory": "142-toolkit",
+  "preferences": {
+    "pdfjs.enableGuessAltText": false,
+    "pdfjs.enableAltTextModelDownload": false,
+    "pdfjs.enableScripting": false,
+    "pdfjs.enableWebGPU": false
+  }
+}

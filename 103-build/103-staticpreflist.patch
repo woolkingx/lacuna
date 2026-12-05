@@ -1,8 +1,8 @@
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
-index 283167eb4d..e04c9cb48e 100644
+index d5f863b1082..80d7c570ed3 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
 +++ b/modules/libpref/init/StaticPrefList.yaml
-@@ -15390,6 +15390,30 @@
+@@ -16965,6 +16965,30 @@
    value: 5000
    mirror: always
  
@@ -13,16 +13,16 @@ index 283167eb4d..e04c9cb48e 100644
 +#---------------------------------------------------------------------------
 +
 +# Control font fingerprinting echo defense (gfxPlatformFontList.cpp)
-+# false = echo active (default: anti-fingerprinting ON)
-+# true = normal browser behavior
++# true = echo active (default: anti-fingerprinting ON)
++# false = normal browser behavior
 +- name: patch.privacy.font.echo.enabled
 +  type: bool
 +  value: true
 +  mirror: always
 +
 +# Control sendBeacon network transmission (dom/base/Navigator.cpp)
-+# false = mock no-op (default: block sendBeacon)
-+# true = normal sendBeacon behavior
++# true = mock no-op (default: block sendBeacon)
++# false = normal sendBeacon behavior
 +- name: patch.dom.sendbeacon.enabled
 +  type: bool
 +  value: true

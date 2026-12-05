@@ -1,0 +1,209 @@
+# Lacuna active echo fingerprint test sites
+#
+# Each entry:
+#   slug         - file-safe identifier; result dir name
+#   url          - target URL
+#   wait_for     - CSS selector to wait for before extracting (or 'network_idle')
+#   wait_timeout - max seconds to wait
+#   extract_js   - JS executed via driver.executeScript(); return value saved to result.json
+
+# self-probe: extract Lacuna's actual exposed surface directly (no third-party DOM dependency)
+- slug: lacuna-self-probe
+  url: "about:blank"
+  wait_for: "network_idle"
+  wait_timeout: 3
+  extract_js: |
+    function gl(name) {
+      try {
+        const c = document.createElement('canvas');
+        const ctx = c.getContext(name);
+        if (!ctx) return null;
+        const dbg = ctx.getExtension('WEBGL_debug_renderer_info');
+        return {
+          vendor: ctx.getParameter(ctx.VENDOR),
+          renderer: ctx.getParameter(ctx.RENDERER),
+          unmasked_vendor: dbg ? ctx.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : null,
+          unmasked_renderer: dbg ? ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null,
+          version: ctx.getParameter(ctx.VERSION),
+          shading_language: ctx.getParameter(ctx.SHADING_LANGUAGE_VERSION),
+          max_texture: ctx.getParameter(ctx.MAX_TEXTURE_SIZE),
+          extensions_count: (ctx.getSupportedExtensions() || []).length,
+          extensions_sample: (ctx.getSupportedExtensions() || []).slice(0, 5)
+        };
+      } catch (e) { return {error: String(e)}; }
+    }
+    function canvasFp() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 280; c.height = 60;
+        const ctx = c.getContext('2d');
+        ctx.textBaseline = 'top';
+        ctx.font = '14px Arial';
+        ctx.fillStyle = '#f60';
+        ctx.fillRect(125, 1, 62, 20);
+        ctx.fillStyle = '#069';
+        ctx.fillText('Lacuna 𝕮 ', 2, 15);
+        ctx.fillStyle = 'rgba(102,204,0,0.7)';
+        ctx.fillText('Lacuna 𝕮 ', 4, 17);
+        const d = c.toDataURL();
+        let h = 0;
+        for (let i = 0; i < d.length; i++) h = ((h << 5) - h + d.charCodeAt(i)) | 0;
+        return {data_url_len: d.length, hash: h, prefix: d.slice(0, 64)};
+      } catch (e) { return {error: String(e)}; }
+    }
+    function audioFp() {
+      try {
+        const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!C) return null;
+        const ctx = new C(1, 4096, 44100);
+        const comp = ctx.createDynamicsCompressor();
+        return {
+          sample_rate: ctx.sampleRate,
+          base_latency: ctx.baseLatency ?? null,
+          threshold_min: comp.threshold.minValue,
+          threshold_max: comp.threshold.maxValue,
+          ratio_default: comp.ratio.defaultValue,
+          attack_default: comp.attack.defaultValue,
+          release_default: comp.release.defaultValue
+        };
+      } catch (e) { return {error: String(e)}; }
+    }
+    return {
+      timestamp_ms: Date.now(),
+      navigator: {
+        userAgent: navigator.userAgent,
+        appVersion: navigator.appVersion,
+        platform: navigator.platform,
+        oscpu: navigator.oscpu ?? null,
+        language: navigator.language,
+        languages: navigator.languages,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        deviceMemory: navigator.deviceMemory ?? null,
+        maxTouchPoints: navigator.maxTouchPoints,
+        doNotTrack: navigator.doNotTrack,
+        globalPrivacyControl: navigator.globalPrivacyControl ?? null,
+        cookieEnabled: navigator.cookieEnabled,
+        webdriver: navigator.webdriver,
+        vendor: navigator.vendor,
+        product: navigator.product,
+        productSub: navigator.productSub,
+        buildID: navigator.buildID ?? null,
+        plugins_len: navigator.plugins?.length ?? null,
+        mimeTypes_len: navigator.mimeTypes?.length ?? null,
+        plugins_names: Array.from(navigator.plugins || []).map(p => p.name).slice(0, 5)
+      },
+      screen: {
+        width: screen.width,
+        height: screen.height,
+        availWidth: screen.availWidth,
+        availHeight: screen.availHeight,
+        colorDepth: screen.colorDepth,
+        pixelDepth: screen.pixelDepth,
+        devicePixelRatio: window.devicePixelRatio,
+        orientation: screen.orientation?.type ?? null
+      },
+      window_size: {
+        innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+        outerWidth: window.outerWidth, outerHeight: window.outerHeight,
+        screenX: window.screenX, screenY: window.screenY
+      },
+      intl: {
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        locale: Intl.DateTimeFormat().resolvedOptions().locale,
+        calendar: Intl.DateTimeFormat().resolvedOptions().calendar,
+        numberingSystem: Intl.DateTimeFormat().resolvedOptions().numberingSystem
+      },
+      tz_offset_min: new Date().getTimezoneOffset(),
+      webgl: gl('webgl'),
+      webgl2: gl('webgl2'),
+      canvas: canvasFp(),
+      audio: audioFp(),
+      features: {
+        webrtc: typeof RTCPeerConnection !== 'undefined',
+        webgpu: typeof navigator.gpu !== 'undefined',
+        battery: typeof navigator.getBattery === 'function',
+        gamepad: typeof navigator.getGamepads === 'function',
+        sensors_gyro: typeof Gyroscope !== 'undefined',
+        sensors_accel: typeof Accelerometer !== 'undefined',
+        clipboard: typeof navigator.clipboard !== 'undefined',
+        bluetooth: typeof navigator.bluetooth !== 'undefined',
+        usb: typeof navigator.usb !== 'undefined',
+        serial: typeof navigator.serial !== 'undefined',
+        hid: typeof navigator.hid !== 'undefined',
+        sharedWorker: typeof SharedWorker !== 'undefined',
+        serviceWorker: 'serviceWorker' in navigator,
+        broadcastChannel: typeof BroadcastChannel !== 'undefined',
+        notification: typeof Notification !== 'undefined',
+        geolocation: 'geolocation' in navigator,
+        media_devices: 'mediaDevices' in navigator,
+        speech_synthesis: 'speechSynthesis' in window,
+        eme: 'requestMediaKeySystemAccess' in navigator,
+        push: 'PushManager' in window
+      },
+      perf_resolution: {
+        // RFP / FPP often clamps to 100us or 16ms; measure resolution
+        sample_us: (() => {
+          const a = [];
+          for (let i = 0; i < 10; i++) a.push(performance.now());
+          return a.map(x => x.toString()).slice(0, 5);
+        })()
+      }
+    };
+
+# privkit: lightweight smoke; confirms real-page navigation works
+- slug: privkit
+  url: "https://privkit.app"
+  wait_for: "body"
+  wait_timeout: 30
+  extract_js: |
+    return {
+      title: document.title,
+      visible_text_sample: document.body.innerText.substring(0, 500),
+      timestamp_ms: Date.now()
+    };
+
+# bot.sannysoft: bot/automation detection grid; full body text reveals each check pass/fail
+- slug: bot-sannysoft
+  url: "https://bot.sannysoft.com/"
+  wait_for: "table"
+  wait_timeout: 30
+  extract_js: |
+    function grabTable(selector) {
+      const rows = [];
+      document.querySelectorAll(selector + ' tr').forEach(tr => {
+        const cells = Array.from(tr.querySelectorAll('th,td')).map(c => c.innerText.trim());
+        if (cells.length) rows.push(cells);
+      });
+      return rows;
+    }
+    return {
+      timestamp_ms: Date.now(),
+      title: document.title,
+      headless_tests: grabTable('#fp2'),
+      old_tests: grabTable('table:not(#fp2)'),
+      body_text_sample: document.body.innerText.substring(0, 2000)
+    };
+
+# creepjs: comprehensive automated fingerprint with trust score
+- slug: creepjs
+  url: "https://abrahamjuliot.github.io/creepjs/"
+  wait_for: ".visitor-info"
+  wait_timeout: 60
+  extract_js: |
+    // creepjs renders async over several seconds; wait via Promise (executeScript awaits returned Promise)
+    return new Promise(resolve => {
+      setTimeout(() => {
+        const grab = (sel) => {
+          const el = document.querySelector(sel);
+          return el ? el.innerText.trim().substring(0, 500) : null;
+        };
+        resolve({
+          timestamp_ms: Date.now(),
+          title: document.title,
+          visitor_info: grab('.visitor-info'),
+          trust_score: grab('.trust-score-stats'),
+          fp_id: grab('.fingerprint-id'),
+          body_text_sample: document.body.innerText.substring(0, 3000)
+        });
+      }, 10000);
+    });

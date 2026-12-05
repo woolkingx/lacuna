@@ -2,7 +2,7 @@
   "description": "ETP Standard enabled - pairs with containTAB defaultContainer to avoid clean-container fingerprint",
   "category": "privacy",
   "directory": "100-custom",
-  "rationale": "Lacuna already blocks all Mozilla network connections via patch.* prefs. ETP's tracker blacklist becomes useless when there are no connections. FPI (First Party Isolation) breaks OAuth/SSO and has global side effects. Container isolation provides better privacy control without breaking functionality.",
+  "rationale": "ETP Standard (trackingprotection.enabled + pbmode) is enabled to preserve site compatibility and pair with containTAB defaultContainer; bundled blocklist remains effective even though RS updates are blocked. FPI breaks OAuth/SSO, so container isolation is used instead.",
   "preferences": {
     "privacy.trackingprotection.enabled": true,
     "privacy.trackingprotection.pbmode.enabled": true,
@@ -15,9 +15,15 @@
     "privacy.trackingprotection.lower_network_priority": false,
     "privacy.firstparty.isolate": false,
     "privacy.userContext.ui.enabled": true,
-    "privacy.globalprivacycontrol.enabled": false,
+    "privacy.globalprivacycontrol.enabled": true,
     "privacy.antitracking.isolateContentScriptResources": true,
     "privacy.query_stripping.enabled": true,
-    "privacy.query_stripping.enabled.pbmode": true
+    "privacy.query_stripping.enabled.pbmode": true,
+    "privacy.trackingprotection.antifraud.annotate_channels": false,
+    "privacy.trackingprotection.antifraud.skip.enabled": false,
+    "privacy.trackingprotection.antifraud.skip.pbmode.enabled": false,
+    "privacy.trackingprotection.harmfuladdon.enabled": false,
+    "services.sync.prefs.sync.privacy.trackingprotection.harmfuladdon.enabled": false,
+    "privacy.reducePageProtection.infobar.enabled.pbmode": false
   }
 }

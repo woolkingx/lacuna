@@ -1,0 +1,311 @@
+diff --git a/browser/components/aiwindow/models/Chat.sys.mjs b/browser/components/aiwindow/models/Chat.sys.mjs
+index 18a46eb7fa2..7c4148a18c7 100644
+--- a/browser/components/aiwindow/models/Chat.sys.mjs
++++ b/browser/components/aiwindow/models/Chat.sys.mjs
+@@ -59,6 +59,11 @@ export async function executeToolByName(
+   engineInstance,
+   currentTurn
+ ) {
++  // LACUNA PATCH: Block AI tool execution before accessing browser data
++  if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++    throw new Error("AI tools are disabled by Lacuna");
++  }
++  // END LACUNA PATCH
+   let result;
+   switch (toolName) {
+     case GET_PAGE_CONTENT: {
+@@ -265,6 +270,11 @@ Object.assign(Chat, {
+     callContext,
+     signal,
+   }) {
++    // LACUNA PATCH: Block AI inference and feature-gated tool dispatch
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      throw new Error("AI chat is disabled by Lacuna");
++    }
++    // END LACUNA PATCH
+     if (!browsingContext && !Cu.isInAutomation) {
+       const err = new Error(
+         "The browsingContext must exist for fetchWithHistory unless we're in automation."
+diff --git a/browser/components/aiwindow/models/TelemetryUtils.sys.mjs b/browser/components/aiwindow/models/TelemetryUtils.sys.mjs
+index 184ef9c9ce7..4e04cf88e21 100644
+--- a/browser/components/aiwindow/models/TelemetryUtils.sys.mjs
++++ b/browser/components/aiwindow/models/TelemetryUtils.sys.mjs
+@@ -204,6 +204,11 @@ export class TelemetryEngine {
+    */
+ 
+   async _fetchRecords(collection, fallback = []) {
++    // LACUNA PATCH: Block AI telemetry configuration acquisition
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return fallback;
++    }
++    // END LACUNA PATCH
+     try {
+       const client = lazy.RemoteSettings(collection);
+       const records = await client.get();
+diff --git a/browser/components/aiwindow/models/Utils.sys.mjs b/browser/components/aiwindow/models/Utils.sys.mjs
+index 5570b34ca7e..64e4605ebaa 100644
+--- a/browser/components/aiwindow/models/Utils.sys.mjs
++++ b/browser/components/aiwindow/models/Utils.sys.mjs
+@@ -400,6 +400,13 @@ export class openAIEngine {
+    * @returns {RemoteSettingsClient}
+    */
+   static getRemoteClient() {
++    // LACUNA PATCH: Block AI Window configuration acquisition
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      const error = new Error("AI Window is disabled by Lacuna");
++      error.clientReason = "remoteSettingsUnavailable";
++      throw error;
++    }
++    // END LACUNA PATCH
+     if (openAIEngine._remoteClient) {
+       return openAIEngine._remoteClient;
+     }
+diff --git a/browser/components/aiwindow/models/WCSMerinoClient.sys.mjs b/browser/components/aiwindow/models/WCSMerinoClient.sys.mjs
+index a82d93dbd32..62164fb35f6 100644
+--- a/browser/components/aiwindow/models/WCSMerinoClient.sys.mjs
++++ b/browser/components/aiwindow/models/WCSMerinoClient.sys.mjs
+@@ -66,6 +66,11 @@ export class WCSMerinoClient {
+   }
+ 
+   static async #get(path, params) {
++    // LACUNA PATCH: Block AI tool network requests
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      throw new Error("AI tools are disabled by Lacuna");
++    }
++    // END LACUNA PATCH
+     const url = new URL(path, WCSMerinoClient.#endpointBase());
+     for (const [key, value] of Object.entries(params)) {
+       if (value === undefined || value === null || value === "") {
+diff --git a/browser/components/aiwindow/ui/modules/AIWindow.sys.mjs b/browser/components/aiwindow/ui/modules/AIWindow.sys.mjs
+index 88c3545431c..1b577c0e941 100644
+--- a/browser/components/aiwindow/ui/modules/AIWindow.sys.mjs
++++ b/browser/components/aiwindow/ui/modules/AIWindow.sys.mjs
+@@ -91,6 +91,11 @@ export const AIWindow = {
+    */
+ 
+   init(win) {
++    // LACUNA PATCH: Disable AI Window startup
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     if (!this._windowStates.has(win)) {
+       this._windowStates.set(win, {});
+       this.initializeAITabsToolbar(win);
+@@ -377,6 +382,11 @@ export const AIWindow = {
+    * @param {Window} win The first browser window for the session.
+    */
+   async onFirstWindowReady(win) {
++    // LACUNA PATCH: Disable AI Window startup activation
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     if (
+       !this.shouldOpenAsSmartWindow() ||
+       lazy.PrivateBrowsingUtils.isWindowPrivate(win) ||
+@@ -765,6 +775,14 @@ export const AIWindow = {
+    *   "undo_close", "open_browser").
+    */
+   toggleAIWindow(win, isTogglingToAIWindow, trigger) {
++    // LACUNA PATCH: Block activation while allowing a return to classic mode
++    if (
++      isTogglingToAIWindow &&
++      Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)
++    ) {
++      return;
++    }
++    // END LACUNA PATCH
+     let isActive = this.isAIWindowActive(win);
+     if (isActive != isTogglingToAIWindow) {
+       lazy.NewTabPagePreloading.removePreloadedBrowser(win);
+@@ -891,6 +909,11 @@ export const AIWindow = {
+   },
+ 
+   async launchWindow(browser, openNewWindow = false, trigger = "other") {
++    // LACUNA PATCH: Block AI Window launch before authorization
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return false;
++    }
++    // END LACUNA PATCH
+     try {
+       // Early return when Smart Window is blocked from AI Control
+       if (this.isBlocked) {
+diff --git a/browser/components/genai/GenAI.sys.mjs b/browser/components/genai/GenAI.sys.mjs
+index 1f2d9827306..54139af9454 100644
+--- a/browser/components/genai/GenAI.sys.mjs
++++ b/browser/components/genai/GenAI.sys.mjs
+@@ -278,6 +278,11 @@ export const GenAI = {
+    * Handle startup tasks like telemetry, adding listeners.
+    */
+   init() {
++    // LACUNA PATCH: Disable GenAI Chat startup
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     // Allow other callers to init even though we now automatically init
+     if (this._initialized) {
+       return;
+@@ -381,6 +386,11 @@ export const GenAI = {
+    * @returns {object} context used for selecting prompts
+    */
+   async addAskChatItems(browser, extraContext, itemAdder, entry, cleanup) {
++    // LACUNA PATCH: Block Chat menu construction and context capture
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return {};
++    }
++    // END LACUNA PATCH
+     // Prepare context used for both targeting and handling prompts
+     const window = browser.documentGlobal;
+     const tab = window?.gBrowser?.getTabForBrowser(browser);
+@@ -651,6 +661,11 @@ export const GenAI = {
+    * @param {MozBrowser} browser that provided the message
+    */
+   handleShortcutsMessage(name, data, browser) {
++    // LACUNA PATCH: Block Chat shortcut handling
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     const isInBrowserStack = browser?.closest(".browserStack");
+ 
+     const isSmartWindow =
+@@ -1164,6 +1179,11 @@ export const GenAI = {
+    * @returns {object} updated context
+    */
+   async addPageContext(browser, context = {}) {
++    // LACUNA PATCH: Block page-content collection for Chat
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return context;
++    }
++    // END LACUNA PATCH
+     context.contentType = "page";
+     try {
+       Object.assign(
+@@ -1290,6 +1310,11 @@ export const GenAI = {
+    * @param {object} context of how the prompt should be handled
+    */
+   async handleAskChat(promptObj, context) {
++    // LACUNA PATCH: Block Chat before telemetry and provider navigation
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     // Record up to 3 types of event telemetry for backwards compatibility
+     const isPageSummarizeRequest =
+       promptObj.id == "summarize" && context.contentType == "page";
+diff --git a/browser/components/genai/LinkPreview.sys.mjs b/browser/components/genai/LinkPreview.sys.mjs
+index e701bbd9697..23f40140472 100644
+--- a/browser/components/genai/LinkPreview.sys.mjs
++++ b/browser/components/genai/LinkPreview.sys.mjs
+@@ -343,6 +343,16 @@ export const LinkPreview = {
+    * @param {boolean} enabled - The new state of the Link Preview preference.
+    */
+   onEnabledPref(enabled) {
++    // LACUNA PATCH: Disable Link Preview while preserving listener cleanup
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      if (!enabled) {
++        for (const win of this._windowStates.keys()) {
++          this._removeEventListeners(win);
++        }
++      }
++      return;
++    }
++    // END LACUNA PATCH
+     const method = enabled ? "_addEventListeners" : "_removeEventListeners";
+     for (const win of this._windowStates.keys()) {
+       this[method](win);
+@@ -481,6 +491,11 @@ export const LinkPreview = {
+    * @param {Window} win - The window context used to add event listeners.
+    */
+   init(win) {
++    // LACUNA PATCH: Disable Link Preview startup
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     // Access getters for side effects of observing pref changes
+     lazy.collapsed;
+     lazy.enabled;
+@@ -569,6 +584,11 @@ export const LinkPreview = {
+    * @param {KeyboardEvent} event - The keyboard event to be processed.
+    */
+   handleEvent(event) {
++    // LACUNA PATCH: Block Link Preview event handling
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     switch (event.type) {
+       case "keydown":
+       case "keyup":
+@@ -1048,6 +1068,11 @@ export const LinkPreview = {
+    * @param {string} source - Optional trigging behavior.
+    */
+   async renderLinkPreviewPanel(win, url, source = "shortcut") {
++    // LACUNA PATCH: Block Link Preview before page data is fetched
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      return;
++    }
++    // END LACUNA PATCH
+     // If link preview is used once not via onboarding, stop onboarding.
+     if (source !== "onboarding") {
+       const maxFreq = lazy.onboardingMaxShowFreq;
+diff --git a/browser/components/genai/LinkPreviewModel.sys.mjs b/browser/components/genai/LinkPreviewModel.sys.mjs
+index 88573c96198..84f3dddc6e2 100644
+--- a/browser/components/genai/LinkPreviewModel.sys.mjs
++++ b/browser/components/genai/LinkPreviewModel.sys.mjs
+@@ -367,6 +367,12 @@ export const LinkPreviewModel = {
+     inputText,
+     { onDownload, onText, onError, abortSignal } = {}
+   ) {
++    // LACUNA PATCH: Block AI preview before fetching configuration
++    if (Services.prefs.getBoolPref("patch.browser.genai-hardening.enabled", true)) {
++      onError?.(new Error("AI link preview is disabled by Lacuna"));
++      return;
++    }
++    // END LACUNA PATCH
+     // Get updated options from remote settings. No failure if no record exists
+     const remoteRequestRecord = await lazy.RemoteSettingsManager.getRemoteData({
+       collectionName: "ml-inference-request-options",
+diff --git a/toolkit/components/ml/content/ModelHub.sys.mjs b/toolkit/components/ml/content/ModelHub.sys.mjs
+index 7aee254d12f..7a7e9a3376d 100644
+--- a/toolkit/components/ml/content/ModelHub.sys.mjs
++++ b/toolkit/components/ml/content/ModelHub.sys.mjs
+@@ -1496,6 +1496,11 @@ export class ModelHub {
+   }
+ 
+   async #fetch(url, options) {
++    // LACUNA PATCH: Block model network downloads
++    if (Services.prefs.getBoolPref("patch.toolkit.ml.enabled", true)) {
++      throw new Error("ML model downloads are disabled by Lacuna");
++    }
++    // END LACUNA PATCH
+     const result = this.allowedURL(url);
+     if (result && !result.allowed) {
+       throw new ForbiddenURLError(url, result.rejectionType);
+@@ -1957,6 +1962,11 @@ export class ModelHub {
+     sessionId,
+     telemetryData = {},
+   }) {
++    // LACUNA PATCH: Block access to AI model files before cache or download
++    if (Services.prefs.getBoolPref("patch.toolkit.ml.enabled", true)) {
++      throw new Error("ML model access is disabled by Lacuna");
++    }
++    // END LACUNA PATCH
+     // Make sure inputs are clean. We don't sanitize them but throw an exception
+     let checkError = ModelHub.checkInput(model, revision, file);
+     if (checkError) {
+@@ -2317,6 +2327,11 @@ export class ModelHub {
+    * @returns {Promise<string|null>}
+    */
+   async getOwnerIcon(model) {
++    // LACUNA PATCH: Block model owner icon requests
++    if (Services.prefs.getBoolPref("patch.toolkit.ml.enabled", true)) {
++      return null;
++    }
++    // END LACUNA PATCH
+     await this.#initCache();
+     const owner = ModelOwner.fromModel(model);
+     return owner.getIcon();

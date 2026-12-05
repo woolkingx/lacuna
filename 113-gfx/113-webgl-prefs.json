@@ -1,9 +1,11 @@
 {
-  "description": "Privacy preferences for webgl",
+  "description": "Privacy preferences for webgl and webgpu",
   "category": "webgl",
   "directory": "113-gfx",
   "preferences": {
     "webgl.enable-debug-renderer-info": false,
-    "webgl.enable-renderer-query": false
+    "webgl.enable-renderer-query": false,
+    "dom.webgpu.enabled": false,
+    "dom.webgpu.service-workers.enabled": false
   }
 }

@@ -1,8 +1,8 @@
 diff --git a/browser/components/preferences/main.js b/browser/components/preferences/main.js
-index 5878132edf..a1b846135e 100644
+index b66ff919d93..4d1c982988e 100644
 --- a/browser/components/preferences/main.js
 +++ b/browser/components/preferences/main.js
-@@ -1650,16 +1650,25 @@ var gMainPane = {
+@@ -1363,16 +1363,33 @@ var gMainPane = {
        }
      }
  
@@ -15,9 +15,14 @@ index 5878132edf..a1b846135e 100644
 -        // RemoteSettings is down for some reason.
 -        TranslationsView.showError("translations-manage-error-list", error);
 -      }
--    );
-+    // LACUNA PATCH: Lazy load translations - only load when settings button clicked
-+    const settingsButton = document.getElementById("translations-manage-settings-button");
++    // LACUNA PATCH: Skip translations init when disabled; otherwise lazy-load on button click
++    if (!Services.prefs.getBoolPref("browser.translations.enable", true)) {
++      return;
++    }
++
++    const settingsButton = document.getElementById(
++      "translations-manage-settings-button"
+     );
 +    const loadTranslations = () => {
 +      TranslationsState.create().then(
 +        state => {
@@ -32,7 +37,9 @@ index 5878132edf..a1b846135e 100644
 +    };
 +
 +    if (settingsButton) {
-+      settingsButton.addEventListener("command", loadTranslations, { once: true });
++      settingsButton.addEventListener("command", loadTranslations, {
++        once: true,
++      });
 +    }
 +    // END LACUNA PATCH
    },

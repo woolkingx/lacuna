@@ -1,14 +1,19 @@
-diff --git a/toolkit/mozapps/extensions/content/aboutaddons.js b/toolkit/mozapps/extensions/content/aboutaddons.js
-index 4763221e86..87bc0d4222 100644
---- a/toolkit/mozapps/extensions/content/aboutaddons.js
-+++ b/toolkit/mozapps/extensions/content/aboutaddons.js
-@@ -3971,6 +3971,12 @@ class RecommendedAddonList extends HTMLElement {
+diff --git a/toolkit/mozapps/extensions/content/components/recommended-addon-list.mjs b/toolkit/mozapps/extensions/content/components/recommended-addon-list.mjs
+index 2d048bf6c8d..a4f8aa45e40 100644
+--- a/toolkit/mozapps/extensions/content/components/recommended-addon-list.mjs
++++ b/toolkit/mozapps/extensions/content/components/recommended-addon-list.mjs
+@@ -109,6 +109,17 @@ class RecommendedAddonList extends HTMLElement {
    }
  
    async _loadCards() {
 +    // LACUNA PATCH: Don't call Discovery API if recommendations disabled
-+    if (Services.prefs.getBoolPref("patch.extensions.htmlaboutaddons.recommendations.enabled", true)) {
-+      return;  // Don't call DiscoveryAPI.getResults()
++    if (
++      Services.prefs.getBoolPref(
++        "patch.extensions.htmlaboutaddons.recommendations.enabled",
++        true
++      )
++    ) {
++      return;
 +    }
 +    // END LACUNA PATCH
 +

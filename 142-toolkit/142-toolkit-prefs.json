@@ -3,10 +3,6 @@
   "category": "toolkit",
   "directory": "142-toolkit",
   "preferences": {
-    "patch.app.update.enabled": {
-      "value": true,
-      "description": "Disables automatic Firefox application updates. Manual updates still work."
-    },
     "app.update.enabled": false,
     "app.update.auto": false,
     "toolkit.telemetry.unified": false,
@@ -18,6 +14,15 @@
     "toolkit.telemetry.shutdownPingSender.enabled": false,
     "toolkit.telemetry.dailyPing.enabled": false,
     "toolkit.coverage.enabled": false,
-    "toolkit.coverage.endpoint.base": ""
+    "toolkit.coverage.endpoint.base": "",
+    "browser.ml.modelHubRootUrl": "",
+    "toolkit.shopping.ohttpConfigURL": "",
+    "toolkit.shopping.ohttpRelayURL": "",
+    "toolkit.telemetry.server": "",
+    "default-browser-agent.enabled": false,
+    "nimbus.rollouts.enabled": false,
+    "privacy.fingerprintingProtection.remoteOverrides.enabled": false,
+    "privacy.trackingprotection.allow_list.baseline.enabled": false,
+    "privacy.trackingprotection.allow_list.convenience.enabled": false
   }
 }

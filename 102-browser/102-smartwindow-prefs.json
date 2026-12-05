@@ -1,0 +1,9 @@
+{
+  "description": "Clear Smart Window MLPA AI proxy and World Cup Merino endpoints",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "browser.smartwindow.endpoint": "",
+    "browser.smartwindow.worldcup.endpointURL": ""
+  }
+}

@@ -1,8 +1,12 @@
 {
-  "description": "Privacy preferences for geo",
+  "description": "Privacy preferences for geo - disable geolocation and all OS location providers",
   "category": "geo",
   "directory": "110-dom",
   "preferences": {
-    "geo.enabled": false
+    "geo.enabled": false,
+    "geo.provider.ms-windows-location": false,
+    "geo.provider.use_winrt": false,
+    "geo.provider.use_corelocation": false,
+    "geo.provider.use_geoclue": false
   }
 }

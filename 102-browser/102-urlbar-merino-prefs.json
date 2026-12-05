@@ -1,0 +1,32 @@
+{
+  "description": "Disable Urlbar Merino OHTTP/Weather endpoints, SERP event categorization telemetry, online QuickSuggest, and remote suggestion featureGates",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "browser.urlbar.merino.ohttpConfigURL": "",
+    "browser.urlbar.merino.ohttpRelayURL": "",
+    "browser.urlbar.merino.weather.reportEndpointURL": "",
+    "browser.urlbar.merino.weather.hourlyEndpointURL": "",
+    "browser.search.serpEventTelemetryCategorization.enabled": false,
+    "browser.urlbar.quicksuggest.online.enabled": false,
+    "browser.urlbar.mdn.featureGate": false,
+    "browser.urlbar.yelp.featureGate": false,
+    "browser.urlbar.yelpRealtime.featureGate": false,
+    "browser.urlbar.fakespot.featureGate": false,
+    "browser.urlbar.importantDates.featureGate": false,
+    "browser.urlbar.market.featureGate": false,
+    "browser.urlbar.clipboard.featureGate": false,
+    "browser.urlbar.trustPanel.featureGate": false,
+    "browser.urlbar.suggest.amp": false,
+    "browser.urlbar.suggest.yelp": false,
+    "browser.urlbar.suggest.sports": false,
+    "browser.urlbar.suggest.realtimeOptIn": false,
+    "browser.urlbar.suggest.addons": false,
+    "browser.urlbar.suggest.weather": false,
+    "browser.urlbar.suggest.topsites": false,
+    "browser.urlbar.suggest.importantDates": false,
+    "browser.urlbar.suggest.wikipedia": false,
+    "browser.urlbar.suggest.yelpRealtime": false,
+    "browser.urlbar.allowSearchSuggestionsForSimpleOrigins": false
+  }
+}

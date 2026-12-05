@@ -1,0 +1,9 @@
+{
+  "description": "Require explicit user opt-in for extension file: access and enforce strict file URI origin policy",
+  "category": "extensions",
+  "directory": "112-extensions",
+  "preferences": {
+    "extensions.webextensions.fileSchemeAccess.requireOptIn": true,
+    "security.fileuri.strict_origin_policy": true
+  }
+}

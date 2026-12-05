@@ -6,6 +6,7 @@
     "patch.extensions.htmlaboutaddons.recommendations.enabled": {
       "value": true,
       "description": "Blocks the about:addons Discovery API from fetching extension recommendations."
-    }
+    },
+    "extensions.getAddons.showPane": false
   }
 }

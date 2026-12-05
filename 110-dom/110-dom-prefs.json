@@ -3,12 +3,20 @@
   "category": "dom",
   "directory": "110-dom",
   "preferences": {
+    "patch.dom.mediasession.enabled": {
+      "value": true,
+      "description": "Blocks MediaSession artwork image network fetches while keeping navigator.mediaSession API functional."
+    },
     "dom.push.enabled": false,
     "dom.push.connection.enabled": false,
-    "dom.media.mediasession.enabled": false,
     "dom.battery.enabled": false,
     "dom.gamepad.enabled": false,
     "dom.serviceWorkers.enabled": false,
-    "dom.webnotifications.enabled": false
+    "dom.webnotifications.enabled": false,
+    "dom.webserial.enabled": false,
+    "dom.disable_window_move_resize": true,
+    "dom.security.https_only_mode_send_http_background_request": false,
+    "dom.webnotifications.block_if_on_safebrowsing": false,
+    "security.webauthn.related_origin_requests_mode": 2
   }
 }
