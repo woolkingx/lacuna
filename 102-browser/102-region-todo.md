@@ -15,19 +15,19 @@ Research provenance: [`2026-10-26-esr-153-102-region-research-report.md`](../doc
 
 - Patch: none (handled by `142-toolkit/142-region.patch` in `142-toolkit/`)
 - Prefs: none (handled by `102-browser/102-browser-prefs.json`)
-- **決策結果**：`no_patch_needed`（配對依賴 `142-toolkit/142-region-todo.md`）。`142-region.patch` 已於 ESR 153 重建並修正直接呼叫 `_setCurrentRegion(hardcodedRegion)`，確保任意時區／RFP UTC 下皆直接寫入 `"US"` 並跳過網路偵測。
+- **Decision**: `no_patch_needed` (paired dependency on `142-toolkit/142-region-todo.md`). `142-region.patch` has been rebuilt for ESR 153 and updated to call `_setCurrentRegion(hardcodedRegion)` directly, ensuring `"US"` is written directly and network detection is skipped under any timezone or RFP UTC.
 
 ## Changelog
 
-### 2026-12-03 - 配對結案為 no_patch_needed（依賴 142-region.patch）
+### 2026-12-03 - Paired closure as no_patch_needed (depends on 142-region.patch)
 
-- 與 `142-toolkit/142-region-todo.md` 同步結案；backing patch `142-region.patch` 已適配 ESR 153 `Region.sys.mjs` 并改採 `_setCurrentRegion(hardcodedRegion)` 繞過 `_isUSTimezone()` 拒絕缺陷。
-- 備份位於 `.trash/142-region-esr153-20261203/`；啟動地區設定與零 GeoIP 連線留待 build 後 live test 驗證。
+- Closed in sync with `142-toolkit/142-region-todo.md`; the backing patch `142-region.patch` was adapted for ESR 153 `Region.sys.mjs` and switched to `_setCurrentRegion(hardcodedRegion)` to bypass the `_isUSTimezone()` rejection defect.
+- Backup located in `.trash/142-region-esr153-20261203/`; startup region setting and zero GeoIP connections remain to be verified by post-build live testing.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 non-audit check notes
 
-- **Observed：**browser 層的 region 使用 toolkit `Region.sys.mjs`；153 的 `browser/components/urlbar/UrlbarProvidersManager.sys.mjs` 約499行明確 await Region.init()。Region module 本身 import 後也 init；沒有既存 browser.search.region 時，init 排程 _fetchRegion。
-- **未完成依賴：**本 todo 指向的 `142-toolkit/142-region.patch` artifact 存在，forward scoped HEAD index apply-check PASS，edited-source reverse check 在225行失敗；目前153 `toolkit/modules/Region.sys.mjs` 與 HEAD 完全相同，_fetchRegion 沒有 Lacuna hardcoded guard。故原 Patched there 不能代表目前153已完成。
-- **Pref／source 區分：**現有 JSON／template 設定 patch.browser.region.enabled=true、hardcoded=US、update=false、network.url 空值。這些值不會自行注入 missing source guard／儲存 hardcoded region。source 的 #getRegion 可在 optional Wi-Fi 準備及 URL formatter 後，對空URL直接 return null，未進入該 HTTP request；這不等於 hardcoded fallback 已套用，也不是實際掃描／network 觀測。
-- **狀態結論：**固定 team 與 parent 確認後 `completed` → `audit_pending`，理由是 backing source patch 未套用，而非一概以 runtime UNKNOWN 降級。此項保留原 f78d goal／rules／本文與 toolkit delegation；142 todo 仍待其固定清單項次檢查，本輪沒有改寫它或套用 patch／新增 pref。
-- **UNKNOWN：**實際 profile／package／runtime outcome、其他 region consumers 及 local-geocoding 行為；未 configure／build／runtime test，不從本次檢查選擇 US／timezone policy。
+- **Observed:** The browser layer's region uses toolkit `Region.sys.mjs`; line ~499 of 153 `browser/components/urlbar/UrlbarProvidersManager.sys.mjs` explicitly awaits `Region.init()`. The Region module also calls `init` upon import; when `browser.search.region` does not exist, `init` schedules `_fetchRegion`.
+- **Incomplete dependency:** The `142-toolkit/142-region.patch` artifact referenced by this todo exists, forward scoped HEAD index apply-check PASS, and edited-source reverse check failed at line 225; currently 153 `toolkit/modules/Region.sys.mjs` is identical to HEAD, and `_fetchRegion` lacks the Lacuna hardcoded guard. Thus the original "Patched there" cannot represent current 153 completion.
+- **Pref / source distinction:** Existing JSON / template configs set `patch.browser.region.enabled=true`, `hardcoded=US`, `update=false`, and an empty `network.url`. These values do not inject a missing source guard or store the hardcoded region by themselves. `#getRegion` in source may return `null` directly on an empty URL after optional Wi-Fi preparation and URL formatting without entering that HTTP request; this does not equal an applied hardcoded fallback, nor is it an actual scan / network observation.
+- **Status conclusion:** After confirmation by the fixed team and parent, `completed` -> `audit_pending`, because the backing source patch is not applied, rather than unconditionally downgrading due to runtime UNKNOWN. This preserves the original f78d goal/rules/body and toolkit delegation; the 142 todo still awaits its fixed checklist item inspection, and this round did not rewrite it, apply patches, or add prefs.
+- **UNKNOWN:** Actual profile/package/runtime outcome, other region consumers, and local-geocoding behavior; no configure/build/runtime tests were run, and US/timezone policy is not selected from this check.

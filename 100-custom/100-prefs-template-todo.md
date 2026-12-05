@@ -18,15 +18,15 @@ The AI hardening changes add native prefs and two patch switches to `102-browser
 - Prefs: none
 - This module describes the prefs-template.js auto-generation pipeline. No source patch needed; the script aggregates all `*-prefs.json` files into a single `prefs-template.js` deployed to the build output.
 
-### 2026-12-03 - 腳本對齊 ESR 153、排除 .trash 並重新生成 prefs-template.js（結案為 prefs_only）
+### 2026-12-03 - Aligned scripts to ESR 153, excluded .trash, and regenerated prefs-template.js (closed as prefs_only)
 
-- 依 owner 決策更新 `scripts/generate_prefs.py`（以及 `generate_pane.py`、`apply_patches.py`、`regenerate_patches.py`、`package.py`、`audit_pref_drift.py`）對齊 `firefox-esr-153.x`，並將 `generate_prefs.py` 改以剪枝 `os.walk` 跳過 `.trash` 與隱藏目錄（排除 `.cleanup`、`.backup`、`.trash`）。
-- 執行 `python3 scripts/generate_prefs.py --dry`，從 48 份 `*-prefs.json` 重新生成 `100-custom/prefs-template.js`（共 334 項 prefs、27 項 `patch.*`，688 行；同值重複僅 13 筆告警、無值衝突）。
-- 原檔備份於 `.trash/scripts-esr153-20261203/`；實際複製到 build 輸出目錄與首次啟動載入留待整合及 build 後 live test 驗證。
+- Per owner decision, updated `scripts/generate_prefs.py` (as well as `generate_pane.py`, `apply_patches.py`, `regenerate_patches.py`, `package.py`, `audit_pref_drift.py`) to align with `firefox-esr-153.x`, and switched `generate_prefs.py` to pruned `os.walk` skipping `.trash` and hidden directories (excluding `.cleanup`, `.backup`, `.trash`).
+- Ran `python3 scripts/generate_prefs.py --dry`, regenerating `100-custom/prefs-template.js` from 48 `*-prefs.json` files (334 prefs total, 27 `patch.*` entries, 688 lines; only 13 same-value duplicate warnings, no value conflicts).
+- Original files backed up in `.trash/scripts-esr153-20261203/`; actual copying to the build output directory and first-startup loading remain pending integration and post-build live test verification.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 Non-Audit Check Notes
 
-- **Observed：**parent 與固定三人依序核對可見設定產物；39 份非空 JSON 的 237 個 pref 與 template 同名／同型／同值，template 另含一個載入 sentinel。未發現缺值、衝突或不一致；不是設定資料失敗。
-- **實際缺口：**`scripts/generate_prefs.py` 的 `FIREFOX_REPOS`、`scripts/apply_patches.py` 的 `ESR_DIR` 都只指向 `firefox-esr-140.9`；stage 4 呼叫 generator，尚未路由到目標 `firefox-esr-153.x`。`copy_to_builds()` 可以回傳 false，但 main 未傳播此結果，stage 4 僅看 subprocess exit code，不能證明部署成功。
-- **繼承限制／UNKNOWN：**排除目錄未含 `.trash`、JSON parse 失敗可略過、duplicate 只告警屬既有健壯性問題；本輪沒有觀察到實際 parse／duplicate 資料失敗，也未檢查 `.trash`。實際 153 package／profile delivery 尚未驗證；未執行會寫檔的 generator、configure／build／runtime test。
-- **狀態結論：**`completed` → `audit_pending`，表示 ESR 153 的產生／部署機制尚未閉合，不改寫原 140 產品決策或原本文。剩餘工作為正確路由 153 目標、讓零複製／複製失敗可觀察並驗證指定目標的產物；本輪只記錄，不修改 scripts／prefs／source。
+- **Observed:** Parent and the fixed three-member team sequentially verified visible config artifacts; 237 prefs across 39 non-empty JSON files matched the template in name/type/value, and the template also contains one load sentinel. No missing values, conflicts, or inconsistencies were found; this is not a config data failure.
+- **Actual gap:** `FIREFOX_REPOS` in `scripts/generate_prefs.py` and `ESR_DIR` in `scripts/apply_patches.py` both point only to `firefox-esr-140.9`; stage 4 invokes the generator without routing to target `firefox-esr-153.x`. `copy_to_builds()` can return false, but main does not propagate this result, and stage 4 only checks subprocess exit code, which cannot prove deployment succeeded.
+- **Inherited limits / UNKNOWN:** Excluding directories without `.trash`, silently skipping JSON parse failures, and only warning on duplicates are pre-existing robustness issues; no actual parse/duplicate data failures were observed in this round, nor was `.trash` inspected. Actual 153 package/profile delivery remains unverified; no write-mode generator, configure/build, or runtime test was run.
+- **Status conclusion:** `completed` → `audit_pending`, indicating that the ESR 153 generation/deployment mechanism is not yet closed, without rewriting the original 140 product decision or original body. Remaining work is to route the 153 target properly, make zero-copy/copy failures observable, and verify artifacts at the designated target; this round only records findings without modifying scripts/prefs/source.

@@ -14,9 +14,9 @@ last_updated: 2026-10-15T12:58:02+08:00
 - Prefs: 100-general-prefs.json
 - General browser behavior prefs (homepage, startup, misc UI defaults). No network concerns; prefs-only configuration.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 Non-Audit Check Notes
 
-- **Observed：**既有 JSON 僅有 `general.autoScroll=false`，與原 140 artifact（`f78d2371f0c`）一致，generated `prefs-template.js` 保留同名 boolean false。固定三人依序唯讀覆核與 parent 核對未發現本項新增遷移缺口。
-- **Observed：**140／153 上游的 `UNIX_BUT_NOT_MAC` 預設 false、其他平台 true；153 的 `ClickHandlerChild.sys.mjs`、`browser-custom-element.mjs` 及新 `config/accessibility.mjs` 仍讀取此 pref。統一 false 的 override 沿用既有行為，未修改 JSON／source。
-- **Inferred／UNKNOWN：**泛稱 homepage／startup 的原描述不等於新增其他設定要求；實際 package／profile delivery 與 runtime UI 行為仍未驗證，本輪未執行 build／runtime test。
-- **狀態結論：**保留 `prefs_only`；既有單一 pref 的設定與 reader 對應未發現未完成工作。原 goal／rules／本文保留，只更新日期及追加本段。
+- **Observed:** Existing JSON only has `general.autoScroll=false`, matching the original 140 artifact (`f78d2371f0c`), and generated `prefs-template.js` retains the same-named boolean false. Sequential read-only review by the fixed three-member team and parent verification found no new migration gap in this item.
+- **Observed:** Upstream 140/153 defaults to false on `UNIX_BUT_NOT_MAC` and true on other platforms; 153's `ClickHandlerChild.sys.mjs`, `browser-custom-element.mjs`, and the new `config/accessibility.mjs` still read this pref. The unified false override follows existing behavior; no JSON/source was modified.
+- **Inferred / UNKNOWN:** The original description's general reference to homepage/startup does not imply adding other pref requirements; actual package/profile delivery and runtime UI behavior remain unverified, as no build/runtime test was run in this round.
+- **Status conclusion:** Retain `prefs_only`; no incomplete work was found in the mapping between this single pref's setting and its readers. Original goal/rules/body are preserved, with only the date updated and this section appended.

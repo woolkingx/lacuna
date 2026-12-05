@@ -16,10 +16,10 @@ last_updated: 2026-12-02T23:34:16+08:00
 
 ## Changelog
 
-### 2026-12-02 - 決策確認並關閉 HTTP Compression Dictionary（結案為 prefs_only）
+### 2026-12-02 - Decision confirmed and HTTP Compression Dictionary disabled (closed as prefs_only)
 
-- **Owner 決策：** 保留既有 18 項網路／DNS／prefetch／proxy／IDN 設定；針對 ESR 153 新增之 HTTP Compression Dictionary Transport，比照 LibreWolf 於 `127-netwerk/127-network-prefs.json` 補上 `network.http.dictionaries.enable: false`（從源頭關閉字典 offer 與儲存，不更動 `network.http.accept-encoding.dictionary`，無需 source patch）。原檔備份於 `.trash/127-network-esr153-20261202/`。
-- **狀態與待驗：** 結案轉為 `prefs_only`（`Patch: none`）；尚待批次生成 `prefs-template.js`、build 與實際網路／dictionary 行為驗證。
+- **Owner decision:** Retained the existing 18 network/DNS/prefetch/proxy/IDN settings; for HTTP Compression Dictionary Transport added in ESR 153, aligned with LibreWolf by adding `network.http.dictionaries.enable: false` to `127-netwerk/127-network-prefs.json` (disabling dictionary offers and storage at the source without modifying `network.http.accept-encoding.dictionary`, no source patch needed). Original files backed up in `.trash/127-network-esr153-20261202/`.
+- **Status and pending verification:** Closed and transitioned to `prefs_only` (`Patch: none`); pending batch generation of `prefs-template.js`, build, and verification of actual network/dictionary behavior.
 
 ### 2026-03-08 - Ported Betterfox Securefox.js network prefs
 

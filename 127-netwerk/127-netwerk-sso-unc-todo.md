@@ -11,27 +11,27 @@ last_updated: 2026-12-03T04:46:30+08:00
 
 ## Conclusion
 
-- Patch: none（`153.8.0esr` 全部 7 項 prefs 均存在且於 C++ 入口點嚴格閘控；已轉 `prefs_only`）
+- Patch: none (all 7 prefs exist in `153.8.0esr` and are strictly gated at C++ entry points; transitioned to `prefs_only`)
 - Prefs: `127-network-prefs.json`
-- 補齊四大專案共識之網路與認證洩漏防護：停用 Windows／Entra SSO、封鎖 UNC 路徑 NTLM 洩漏、關閉 Early Hints 預連線與 HTTPS DNS 預取、關閉 HTTP/3 0-RTT、收緊跨站 Referer。
+- Completed network and credential leak protections agreed across all four reference projects: disable Windows/Entra SSO, block UNC path NTLM leaks, disable Early Hints preconnect and HTTPS DNS prefetch, disable HTTP/3 0-RTT, and tighten cross-origin Referer.
 
 ## Audit
 
 ### Callchain summary
-- Entry: `nsHttpChannel.cpp:759` (`StaticPrefs::network_http_windows_sso_enabled()`)、`EarlyHintPreconnect.cpp:70,89`、`Http3Session.cpp:243`、`StaticPrefList.yaml:14566,14656,15102,15185,16308`
+- Entry: `nsHttpChannel.cpp:759` (`StaticPrefs::network_http_windows_sso_enabled()`), `EarlyHintPreconnect.cpp:70,89`, `Http3Session.cpp:243`, `StaticPrefList.yaml:14566,14656,15102,15185,16308`
 - Upstream callers: navigation / subresource / 103 Early Hints / SMB file requests
-- Downstream callees: `AddWindowsSSO(this)`、TCP/QUIC preconnect、DNS prefetch、SSLTokensCache 0-RTT resumption
-- Identified background triggers: 自動傳送本機 Windows／Entra 憑證、103 Early Hints 自動預連線、HTTPS 頁面 DNS 預取、HTTP/3 0-RTT
+- Downstream callees: `AddWindowsSSO(this)`, TCP/QUIC preconnect, DNS prefetch, SSLTokensCache 0-RTT resumption
+- Identified background triggers: automatic transmission of local Windows/Entra credentials, 103 Early Hints automatic preconnect, HTTPS page DNS prefetch, HTTP/3 0-RTT
 
 ### Decision tree result
-- Network?: yes（靜默預連線、DNS 預取、0-RTT 與憑證／Referer 外送）
+- Network?: yes (silent preconnect, DNS prefetch, 0-RTT, and outbound credentials/Referer)
 - UI entry?: no
-- Branch: P1 + P3（C++ `StaticPrefs` 於入口點直接阻斷，無旁路，不需新增 patch）
+- Branch: P1 + P3 (blocked directly at entry points by C++ `StaticPrefs`, no bypasses, no new patch needed)
 - Status: `prefs_only`
 
 ### Layer choice
-- Selected layer: `prefs_only`（建議）
-- Rationale: 已於 `153.8.0esr` 驗證 7 項目標 prefs 存在性與 `nsHttpChannel.cpp:759`、`EarlyHintPreconnect.cpp:70`、`Http3Session.cpp:243` 閘控行為，均為乾淨入口攔截。
+- Selected layer: `prefs_only` (recommended)
+- Rationale: Verified in `153.8.0esr` that all 7 target prefs exist and that gating in `nsHttpChannel.cpp:759`, `EarlyHintPreconnect.cpp:70`, and `Http3Session.cpp:243` provides clean entry-point interception.
 
 ## Changelog
 

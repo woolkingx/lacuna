@@ -18,15 +18,15 @@ last_updated: 2026-12-03T20:41:00+08:00
 
 ## Changelog
 
-### 2026-12-03 - 對齊 ESR 153 部署腳本並結案為 prefs_only
+### 2026-12-03 - Aligned ESR 153 deployment scripts and closed as prefs_only
 
-- `scripts/apply_patches.py` 與 `scripts/generate_prefs.py` 已對齊 `firefox-esr-153.x`；`200-ui-extensions-prefs.json`（`extensions.autoDisableScopes: 0`、`enabledScopes: 15`、`keepStorageOnUninstall: true`、`keepUuidOnUninstall: true`）與 `200-ui/distribution/policies.json`（含 `containtab@woolkingx.local` 與 `AIControls`）已就位，結案為 `prefs_only`。
-- 原檔備份於 `.trash/ui-pref-pane-esr153-20261203/`；實際套件安裝與 policy 生效留待統合與 build 後 live test 驗證。
+- `scripts/apply_patches.py` and `scripts/generate_prefs.py` are now aligned with `firefox-esr-153.x`; `200-ui-extensions-prefs.json` (`extensions.autoDisableScopes: 0`, `enabledScopes: 15`, `keepStorageOnUninstall: true`, `keepUuidOnUninstall: true`) and `200-ui/distribution/policies.json` (including `containtab@woolkingx.local` and `AIControls`) are in place, closed as `prefs_only`.
+- Original files backed up in `.trash/ui-pref-pane-esr153-20261203/`; actual extension installation and policy enforcement remain to be verified via integration and post-build live tests.
 
-### 2026-12-03 - 收斂 policies.json 為純離線預打包擴充（containTAB + uBlock0）
+### 2026-12-03 - Converged policies.json to purely offline pre-bundled extensions (containTAB + uBlock0)
 
-- 依 owner 決策，自 `200-ui/distribution/policies.json` 移除 `@testpilot-containers`（已由自製 `containtab@woolkingx.local` 取代）與 Bitwarden（`{446900e4-...}`）之 AMO `force_installed`／`install_url`。
-- `uBlock0@raymondhill.net` 改為 `normal_installed`（與 `containtab@woolkingx.local` 一致，直接由 `distribution/extensions/*.xpi` 離線安裝，移除 AMO `install_url`）。
+- Per owner decision, removed `@testpilot-containers` (replaced by custom `containtab@woolkingx.local`) and Bitwarden (`{446900e4-...}`) AMO `force_installed`/`install_url` entries from `200-ui/distribution/policies.json`.
+- Changed `uBlock0@raymondhill.net` to `normal_installed` (matching `containtab@woolkingx.local`, installed directly offline from `distribution/extensions/*.xpi` with AMO `install_url` removed).
 
 ### 2026-03-13 - Initial creation
 
@@ -43,10 +43,10 @@ last_updated: 2026-12-03T20:41:00+08:00
 - Bundled containTAB XPI now matches the containTAB dev build identity, preventing rule storage namespace drift between local installs and Lacuna policy installs.
 - Added browser-level `extensions.webextensions.keepStorageOnUninstall` and `extensions.webextensions.keepUuidOnUninstall` prefs so same-ID uninstall/reinstall keeps rule storage and extension UUID.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 non-audit check notes
 
-- **已具備／完整新identity：**以最新7eace640149之June13 body為準，不回退f78舊ID。canonical containTAB policy key／XPI檔名／ZIP manifest gecko.id均為containtab@woolkingx.local；uBlock本地XPI亦匹配其ID。四pref 0／15／keepStorage=true／keepUuid=true皆與template有效最後值一致，有XPIDatabase／XPIProvider／Extension live readers。autoDisable native15、retention nativefalse；enabledScopes的SCOPE_ALL reader fallback不能冒稱native明文default。保留完整May28／Jun13歷史與same-ID recovery目標，不承諾cross-ID migration、所有DNR／permission資料都留存。
-- **具體未完成／交付橋接：**apply_patches.py:98–105/135+將policy／bundle放source-root distribution；generate_prefs.py:167–186將XPI送既有bin/distribution/extensions，但不送policies.json；package.py只archive既有bin且repo routing仍140/140.9，非153。Native EnterprisePoliciesParent:694–696取XREAppDist/policies.json，nsXREDirProvider:476+是GRE dir/distribution；所查管線沒有source-root policy到runtime目錄的橋接。153精確staging resources亦未在場，但不是單憑未copy／未build而判失敗：完整force-install Goal缺實作交付鏈，不能縮成只ID／prefs parity，故改audit_pending。
-- **Policy／network界線：**三個AMO force_installed install_url與containTAB normal_installed原樣保留；原明列AMO首啟下載，不改為新network ban。Policies:1658+對normal/noURL且無existingAddon會走Repository lookup，因此缺bundle時不能把URL-less當offline保證；這是條件能力，不是已觀察traffic，也不自行修改mode／URL／增policy。
-- **簽署不是已證失敗：**Project xpinstall.signatures.required=false、兩configs明列空MOZ_REQUIRE_SIGNING及unsigned scopes app,system，不能拿native true當project現值。實際binary／signature acceptance／activation仍UNKNOWN，未用此單獨降級；pending主因是policy delivery／153 routing，不是宣稱unsigned不可用。
-- **保全／狀態：**固定三人及parent依完整June13 Goal改audit_pending；原body全部保留，無新增patch_created／security_audit。只改status／last_updated並追加事實，未改XPI／policy／prefs／source／copy腳本，未下載、安裝、執行extension／build／runtime tests或清理任何stale XPI；後續仍需完整policy與bundle交付／授權驗收。
+- **Present / full new identity:** Followed latest `7eace640149` June 13 body without reverting to old `f78` ID. Canonical containTAB policy key / XPI filename / ZIP manifest `gecko.id` are all `containtab@woolkingx.local`; local uBlock XPI also matches its ID. All four prefs (`0` / `15` / `keepStorage=true` / `keepUuid=true`) match the final effective values in the template and have live readers in `XPIDatabase`/`XPIProvider`/`Extension`. `autoDisable` native is `15`, retention native is `false`; `enabledScopes`'s `SCOPE_ALL` reader fallback cannot be claimed as an explicit native default. Preserved full May 28 / Jun 13 history and same-ID recovery goal without promising cross-ID migration or retention of all DNR/permission data.
+- **Concrete gaps / delivery bridge:** `apply_patches.py:98-105/135+` places policy/bundles into source-root `distribution`; `generate_prefs.py:167-186` copies XPIs into existing `bin/distribution/extensions` but does not copy `policies.json`; `package.py` only archives existing `bin` and repo routing still targets `140`/`140.9` rather than `153`. Native `EnterprisePoliciesParent:694-696` reads `XREAppDist/policies.json` and `nsXREDirProvider:476+` uses `GRE dir/distribution`; the inspected pipeline had no bridge from source-root policy to the runtime directory. Exact 153 staging resources were also absent, though not failed solely for missing copy/build: the full force-install Goal lacked a complete implementation delivery chain and could not be narrowed to ID/prefs parity alone, so it was changed to `audit_pending`.
+- **Policy / network boundaries:** Kept the three AMO `force_installed` `install_url` entries and containTAB `normal_installed` as-is; original explicitly states AMO downloads on first launch, so do not alter into a new network ban. `Policies:1658+` performs a Repository lookup for `normal`/no-URL when no `existingAddon` is present, so a missing bundle means URL-less cannot guarantee offline behavior; this is conditional capability, not observed traffic, and mode/URL/policy were not altered.
+- **Signing is not a proven failure:** Project sets `xpinstall.signatures.required=false`, and both configs explicitly specify empty `MOZ_REQUIRE_SIGNING` and unsigned scopes `app,system`, so native `true` cannot be treated as the project's current value. Actual binary/signature acceptance/activation remains UNKNOWN and was not used alone to downgrade; `audit_pending` was driven by policy delivery / 153 routing rather than claiming unsigned is unusable.
+- **Preservation / status:** Fixed three-member team and parent marked `audit_pending` against full June 13 Goal; preserved full original body without adding `patch_created`/`security_audit`. Only updated `status`/`last_updated` and appended facts; did not modify XPI/policy/prefs/source/copy scripts, download/install/execute extensions, run build/runtime tests, or clean up any stale XPI. Full policy and bundle delivery plus authorized acceptance remain required.

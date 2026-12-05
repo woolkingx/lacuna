@@ -22,7 +22,7 @@ patch_updated: 2026-12-02
 
 - Rebase each hunk against `gfxPlatformFontList.cpp`, `gfxUserFontSet.cpp`, and `layout/style/FontFaceSet.cpp`.
 - Reconfirm the four-point echo behavior and polarity after upstream changes.
-- Compare reference-project RFP／WebGL／font strategies as evidence only; do not copy their graphics policy automatically.
+- Compare reference-project RFP/WebGL/font strategies as evidence only; do not copy their graphics policy automatically.
 - Do not regenerate, rewrite, or mark the patch applied until source review and verification are complete.
 
 ## Patch Details
@@ -38,20 +38,20 @@ Also adds "patch" pref group to `modules/libpref/moz.build` + `StaticPrefList.ya
 
 ## Changelog
 
-### 2026-12-03 - 狀態收斂為 patch_created（ESR 153 移植與 apply-check 已確認）
+### 2026-12-03 - Status Converged to patch_created (ESR 153 Migration and apply-check Confirmed)
 
-- 確認本模組對應之 ESR 153 patch／prefs 已於本輪遷移完成且 `git apply --check` 通過，正式將狀態由 `audit_pending` 收斂為 `patch_created`；原檔備份於 `.trash/converge-17-esr153-20261203/`，實際執行期行為留待 build 後 live test 驗證。
+- Confirmed that this module's corresponding ESR 153 patch/prefs migration completed in this round and `git apply --check` passed; formally converged status from `audit_pending` to `patch_created`. Original file backed up in `.trash/converge-17-esr153-20261203/`; actual runtime behavior remains to be verified via live tests after build.
 
-### 2026-12-02 - 決策確認維持 Echo 路線並重建 ESR 153 patch
+### 2026-12-02 - Decision Confirmed to Retain Echo Strategy and Rebuild ESR 153 Patch
 
-- **Owner 決策：** 維持 Echo 方案（目標為合理隱私而非 Tor 式全套字型打包），不於本輪導入 `--enable-bundled-fonts` 與 Tor `tighten-fonts`。
-- **Pref 處理：** `113-gfx-font-echo-prefs.json` 維持原樣：`patch.privacy.font.echo.enabled = true`；`font.system.whitelist` 暫不改為純拉丁逗號清單，避免未打包 CJK 字型前遮蔽系統中文字型造成中文網頁缺字（維持現有 parse fallback 行為與風險註記）。
-- **ESR 153 patch 重建與驗證：** 對照 `firefox-esr-153.x`（`508788b6f83`）三支目標檔案：
-  1. `gfx/thebes/gfxPlatformFontList.cpp`（`GetFontList` L1188）：對齊 `StaticPrefs_mathml.h` include 與新行號，保留 12 字型固定 echo 回傳。
-  2. `gfx/thebes/gfxUserFontSet.cpp`（`DoLoadNextSrc` L467–471）：適配 ESR 153 新簽章 `RefPtr<gfxFontEntry> fe` 與 `fontSet->GetFontVisibilityProvider()`（取代舊版 raw pointer 與 `GetPresContext()`）。
-  3. `layout/style/FontFaceSet.cpp`（`FontFaceSet::Check` L166）：對齊 include 順序與新行號，保留早返 `true`。
-  - 由 scoped `git diff`（`diff --check` 無錯誤）重建 `113-gfx-font-echo.patch`，隨後以 `git apply -R` 還原三支 source（SHA256 一致）並通過 `git apply --check`。原檔備份於 `.trash/113-font-echo-esr153-20261202/`。
-- **剩餘依賴／UNKNOWN：** 維持 `audit_pending`；編譯期依賴 `103-staticpreflist` 與 `103-moz-build`（已同步重建待套用），實際套用、build、Canvas/text metrics 與 CreepJS 指紋結果仍待後續整合與驗收。
+- **Owner decision:** Retained the Echo approach (aiming for practical privacy rather than Tor-style full font bundling); `--enable-bundled-fonts` and Tor's `tighten-fonts` are not introduced in this round.
+- **Pref handling:** Kept `113-gfx-font-echo-prefs.json` unchanged (`patch.privacy.font.echo.enabled = true`); `font.system.whitelist` is not changed to a Latin-only comma-separated list for now to avoid masking system Chinese fonts and causing missing glyphs on Chinese webpages before CJK fonts are bundled (preserving existing parse-fallback behavior and risk notes).
+- **ESR 153 patch rebuild & verification:** Against the three target files in `firefox-esr-153.x` (`508788b6f83`):
+  1. `gfx/thebes/gfxPlatformFontList.cpp` (`GetFontList` L1188): Aligned with `StaticPrefs_mathml.h` include and updated line numbers, preserving the fixed 12-font echo return.
+  2. `gfx/thebes/gfxUserFontSet.cpp` (`DoLoadNextSrc` L467–471): Adapted to ESR 153's new signature `RefPtr<gfxFontEntry> fe` and `fontSet->GetFontVisibilityProvider()` (replacing the older raw pointer and `GetPresContext()`).
+  3. `layout/style/FontFaceSet.cpp` (`FontFaceSet::Check` L166): Aligned with include order and updated line numbers, preserving early return `true`.
+  - Rebuilt `113-gfx-font-echo.patch` from scoped `git diff` (`diff --check` clean), then reverted the three source files with `git apply -R` (SHA256 matched) and passed `git apply --check`. Original files backed up in `.trash/113-font-echo-esr153-20261202/`.
+- **Remaining dependencies / UNKNOWN:** Remained `audit_pending`; compile-time dependencies on `103-staticpreflist` and `103-moz-build` (rebuilt in sync, pending application), and actual patch application, build, Canvas/text metrics, and CreepJS fingerprint results remain pending subsequent integration and acceptance.
 
 ### 2026-03-12 - Initial creation
 

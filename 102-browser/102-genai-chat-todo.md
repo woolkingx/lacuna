@@ -17,26 +17,25 @@ The approved AI/ML shutdown includes normal Chat and page-chat. `200-ui/distribu
 
 Research provenance: [`2026-10-26-esr-153-102-genai-chat-research-report.md`](../docs/report/2026-10-26-esr-153-102-genai-chat-research-report.md)
 
-> 本 todo 的 Chat-only scope 已併入 [`102-genai-hardening-todo.md`](./102-genai-hardening-todo.md) 的逐項 audit；Chat 是否關閉仍待完成驗證，不得單獨實作本 todo。
+> The Chat-only scope of this todo has been merged into the surface-by-surface audit in [`102-genai-hardening-todo.md`](./102-genai-hardening-todo.md); whether Chat is disabled still awaits verification, and this todo must not be implemented independently.
 
-- **原目標**：關閉 Lacuna ESR 140 baseline 的 GenAI Chat 使用者入口。
-- **流程階段**：隸屬 AI／ML hardening 的逐項 audit；Chat 是否關閉仍待完成驗證。
-- **schema 狀態**：`audit_pending`；尚未寫入 prefs 或 source patch。
-- **候選實作**：優先使用 native pref override：
-  `browser.ml.chat.enabled = false`。
-  目前沒有證據需要刪除 `browser/components/genai/` source，也沒有授權做 source patch。
-- **已確認的入口條件**：`browser/components/genai/GenAI.sys.mjs:265–271` 的
-  `canShowChatEntrypoint` 要求 `browser.ml.chat.enabled` 且
-  `browser.ml.chat.provider != ""`；patched ESR 140 的 provider default 為空字串。
-- **Lacuna 目標**：即使 provider、Nimbus 或其他 runtime 條件日後變更，Chat entrypoints 仍由明確的 false pref 關閉。
-- **不在本 todo 範圍**：Link Preview（已有獨立 pref）、Smart Window／AI Window、其他 `browser.ml.enable` URL-bar ML consumers、模型下載與整體 GenAI 架構刪除。
+- **Original goal**: Disable GenAI Chat user entrypoints in the Lacuna ESR 140 baseline.
+- **Process stage**: Part of the surface-by-surface AI/ML hardening audit; whether Chat is disabled still awaits verification.
+- **Schema status**: `audit_pending`; no prefs or source patch written yet.
+- **Candidate implementation**: Prefer native pref override:
+  `browser.ml.chat.enabled = false`.
+  There is currently no evidence requiring removal of `browser/components/genai/` source, nor authorization for a source patch.
+- **Confirmed entrypoint condition**: `canShowChatEntrypoint` in `browser/components/genai/GenAI.sys.mjs:265–271` requires `browser.ml.chat.enabled` and
+  `browser.ml.chat.provider != ""`; the patched ESR 140 provider default is the empty string.
+- **Lacuna goal**: Keep Chat entrypoints disabled via an explicit `false` pref even if provider, Nimbus, or other runtime conditions change later.
+- **Out of scope for this todo**: Link Preview (already has its own pref), Smart Window / AI Window, other `browser.ml.enable` URL-bar ML consumers, model downloads, and full removal of the GenAI architecture.
 
 ## Evidence
 
-- Patched baseline：`firefox-esr` branch `esr140`，HEAD message `baseline: Firefox ESR 140 with Lacuna patches applied`。
-- `browser/app/profile/firefox.js:2096`：`browser.ml.chat.enabled=true`。
-- `browser/app/profile/firefox.js:2104`：`browser.ml.chat.provider=""`。
-- `browser/components/genai/GenAI.sys.mjs:265–271`：entrypoint gate。
+- Patched baseline: `firefox-esr` branch `esr140`, HEAD message `baseline: Firefox ESR 140 with Lacuna patches applied`.
+- `browser/app/profile/firefox.js:2096`: `browser.ml.chat.enabled=true`.
+- `browser/app/profile/firefox.js:2104`: `browser.ml.chat.provider=""`.
+- `browser/components/genai/GenAI.sys.mjs:265–271`: entrypoint gate.
 - Existing policy: `102-browser/102-browser-prefs.json` already disables Link Preview, but does not disable `browser.ml.chat.enabled`.
 
 ## Patch / Pref Plan
@@ -55,10 +54,10 @@ Research provenance: [`2026-10-26-esr-153-102-genai-chat-research-report.md`](..
 
 ## Changelog
 
-### 2026-12-03 - 配對結案為 no_patch_needed（併入 102-genai-hardening 與 AIControls policy）
+### 2026-12-03 - Closed alongside 102-genai-hardening as no_patch_needed (merged into 102-genai-hardening and AIControls policy)
 
-- 與 `102-genai-hardening-todo.md` 同步結案；Chat 與 Page Chat 已由 `102-genai-hardening.patch`（`GenAI.sys.mjs`、`AIWindow`）與 `200-ui/distribution/policies.json`（`AIControls.Default=blocked/locked`）完整覆蓋，不需獨立 Chat patch。
-- 原檔備份於 `.trash/102-genai-esr153-20261203/`；Chat 入口移除留待 build 後 live test 驗證。
+- Closed synchronously with `102-genai-hardening-todo.md`; Chat and Page Chat are fully covered by `102-genai-hardening.patch` (`GenAI.sys.mjs`, `AIWindow`) and `200-ui/distribution/policies.json` (`AIControls.Default=blocked/locked`), so no separate Chat patch is needed.
+- Original files backed up in `.trash/102-genai-esr153-20261203/`; Chat entrypoint removal remains to be verified by post-build live tests.
 
 ### 2026-10-14 - Initial evaluation todo
 

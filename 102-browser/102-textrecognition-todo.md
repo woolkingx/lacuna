@@ -25,8 +25,8 @@ Research report: [`2026-10-29-esr-153-102-browser-textrecognition-research-repor
 - Retained UNKNOWNs for OS/platform resources, downstream telemetry/data lifetime, non-macOS inventory, effective package/profile/runtime behavior, and runtime network activity.
 - No build, runtime, or network acceptance is claimed.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 non-audit check notes
 
-- **Observed：**固定team與parent核對user context-menu → ContextMenuChild的img.recognizeCurrentImageText → `dom/base/nsImageLoadingContent.cpp` 已有mCurrentRequest image → widget/TextRecognition的pixels／IPC → Cocoa VNRecognizeTextRequest。140／153 native backend僅NULL→nullptr與header／build cleanup，未新增Gecko OCR request／model downloader；非macOS unsupported行為保留。
-- **狀態結論：**保留 `no_patch_needed`，未發現本有界native OCR migration的未完source工作。原f78d goal／rules／本文及security_audit日期保留，只追加本段與更新last_updated。textrecognition.mjs的clustering／clipboard是本地操作，support link在明確click時開啟；這些既有功能不因此被停用。
-- **UNKNOWN／限制：**OS Vision內部資源／model／可能的OS活動、實際profile／package／runtime及page／UI network未驗證，不能把原No network當成全域／closed-OS證明。未build／runtime test，沒有混入PDF或其他AI OCR／新增policy，未改source／pref。
+- **Observed:** Fixed team and parent checked user context-menu -> `ContextMenuChild`'s `img.recognizeCurrentImageText` -> existing `mCurrentRequest` image in `dom/base/nsImageLoadingContent.cpp` -> `widget/TextRecognition` pixels/IPC -> Cocoa `VNRecognizeTextRequest`. 140/153 native backend changes are only `NULL->nullptr` and header/build cleanup, with no new Gecko OCR request/model downloader added; non-macOS unsupported behavior is preserved.
+- **Status conclusion:** Retained `no_patch_needed`; no unfinished source work was found for this bounded native OCR migration. Original f78d goal/rules/body and `security_audit` date are preserved, with only this section appended and `last_updated` updated. `textrecognition.mjs` clustering/clipboard are local operations, and the support link opens on explicit click; these existing features are not disabled as a result.
+- **UNKNOWN / limitations:** OS Vision internal resources/models/possible OS activity, actual profile/package/runtime, and page/UI network were not verified; the original "No network" cannot be treated as global/closed-OS proof. No build/runtime tests were run, PDF or other AI OCR/new policies were not mixed in, and no source/pref changes were made.

@@ -14,21 +14,21 @@ security_audit: 2026-01-03
 - Patch: none
 - Prefs: none (controlled via FxAccounts disable)
 - **Existing product decision remains:** Sync is controlled by `identity.fxaccounts.enabled = false`; no new Sync decision is requested.
-- **ESR 153 recheck:** verify that Sync／Send Tab dependencies still have no bypass of the FxAccounts gate. Until recheck completes, lifecycle status is `audit_pending`.
+- **ESR 153 recheck:** verify that Sync/Send Tab dependencies still have no bypass of the FxAccounts gate. Until recheck completes, lifecycle status is `audit_pending`.
 
 ## Recheck Scope
 
-- Compare ESR 140／153 Sync initialization, Send Tab entrypoints, and dependent callers.
+- Compare ESR 140/153 Sync initialization, Send Tab entrypoints, and dependent callers.
 - **140→153 pref migration note:** recheck removed `identity.fxaccounts.oauth.enabled` and changed `services.sync.prefs.sync.*` entries, plus new Nimbus rollout and harmful-addon sync entries; old Sync allowlists must not be copied without checking the new surface.
-- Confirm no independent Sync／Send Tab enable pref, provider, or fallback path bypasses FxAccounts.
+- Confirm no independent Sync/Send Tab enable pref, provider, or fallback path bypasses FxAccounts.
 - Record only coverage changes as `Observed / Inferred / UNKNOWN`; do not reopen the product decision.
 
 ## Changelog
 
-### 2026-12-03 - 配對結案為 no_patch_needed（由 134-identity-prefs.json 單一控制點＋TokenServer 清空覆蓋）
+### 2026-12-03 - Closed as no_patch_needed (covered by 134-identity-prefs.json single control point + TokenServer clearing)
 
-- 複查 ESR 153 `WeaveService.enabled`、`SyncScheduler`、`SyncedTabs` 與 `browser-sync.js` Send Tab：在 `identity.fxaccounts.enabled = false` 並於 `134-identity-prefs.json` 清空 `identity.sync.tokenserver.uri` 等 7 項 FxA／Sync URL 後，無須新增 Sync patch；與 `134-identity-todo.md`、`134-fxaccounts-todo.md` 同步結案為 `no_patch_needed`。
-- 原檔備份於 `.trash/134-identity-esr153-20261203/`；實際無 Sync 排程與無 Send Tab 連線留待 build 後 live test 驗證。
+- Re-checked ESR 153 `WeaveService.enabled`, `SyncScheduler`, `SyncedTabs`, and `browser-sync.js` Send Tab: with `identity.fxaccounts.enabled = false` and 7 FxA/Sync URLs including `identity.sync.tokenserver.uri` cleared in `134-identity-prefs.json`, no new Sync patch is needed; closed synchronously with `134-identity-todo.md` and `134-fxaccounts-todo.md` as `no_patch_needed`.
+- Original files backed up in `.trash/134-identity-esr153-20261203/`; actual absence of Sync scheduling and Send Tab connections remains pending post-build live test verification.
 
 ### 2026-10-14 - ESR 153 dependency-gate recheck required
 

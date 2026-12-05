@@ -31,11 +31,11 @@ patch_created: 2026-01-03
 - Preserved the boundary that local providers, Nimbus `remote-experiments`, targeting-side service activity, Spotlight telemetry, global Remote Settings sync, cached state, and already in-flight work are not proven covered by this patch.
 - Runtime pref delivery, caller reachability, build/package, and network transport remain UNKNOWN; no product acceptance is claimed.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 Non-Audit Check Notes
 
-- **Observed：**以 `f78d2371f0c` 原 todo／patch 與固定 ESR 140、153 source 比較；目前 patch 保留 `_remoteLoader()`、`_remoteSettingsLoader()` 兩個原有攔截點，`patch.browser.asrouter.enabled` 為 true（預設 true）時在 cache／fetch／Remote Settings message 與 attachment 處理前回傳 `[]`，false 保留原路徑。provider dispatch 與 message-groups 的 Remote Settings 路由維持原行為。
-- **Observed：**parent 核對 source diff 與 patch byte-identical，`git diff --check`、對 scoped HEAD index 的 forward apply-check 與 edited source 的 reverse check 均通過；三位固定 team 成員依序提供唯讀覆核，未發現此切面的 153 新增退化。未修改 source／patch。
-- **文件差異：**原文 `Prefs: none` 保留；實際既有 pref 登錄在 `102-browser-prefs.json`，並由 `100-custom/prefs-template.js` 設為 true。本段只記錄差異，不重寫原決策。
-- **Inferred／繼承邊界：**local provider 未被這兩個 gate 停用；Nimbus／remote-experiments、全域 Remote Settings sync、telemetry 及其他網路 caller 不因本 patch 全面關閉；早期回傳不會清除既有 cache／attachments。以上不能冒充原 goal 的新定義或完整網路驗收。
-- **UNKNOWN：**實際 profile pref delivery、runtime caller reachability、build／package 及網路行為，本輪未執行 configure／build／runtime test。
-- **狀態結論：**依 `docs/handbook/schema.md#^todo-yaml` 的 patch 存在且已套用語義，保留 `patch_created`；本輪遷移檢查完成，不代表產品 runtime 驗收完成。原 goal／rules／結構保留，只更新日期及追加本段。
+- **Observed:** Compared against original todo/patch `f78d2371f0c` and pinned ESR 140 and 153 source; the current patch keeps the two original interception points `_remoteLoader()` and `_remoteSettingsLoader()`, returning `[]` before cache/fetch/Remote Settings message and attachment handling when `patch.browser.asrouter.enabled` is true (default true), and preserving the original path when false. Provider dispatch and message-groups Remote Settings routing keep original behavior.
+- **Observed:** Parent verified the source diff and patch are byte-identical, and `git diff --check`, forward apply-check against scoped HEAD index, and reverse check on edited source all passed; the three fixed-team members sequentially provided read-only reviews and found no new 153 regressions in this slice. Source/patch were not modified.
+- **Document discrepancy:** The original `Prefs: none` text is retained; the actual existing pref is registered in `102-browser-prefs.json` and set to true by `100-custom/prefs-template.js`. This section only records the discrepancy without rewriting the original decision.
+- **Inferred / Inherited boundaries:** Local providers are not disabled by these two gates; Nimbus/remote-experiments, global Remote Settings sync, telemetry, and other network callers are not globally disabled by this patch; early return does not clear existing cache/attachments. None of the above may substitute for a new definition of the original goal or full network acceptance.
+- **UNKNOWN:** Actual profile pref delivery, runtime caller reachability, build/package, and network behavior; no configure/build/runtime test was run in this round.
+- **Status conclusion:** Per the `docs/handbook/schema.md#^todo-yaml` semantics for an existing and applied patch, `patch_created` is retained; completing this round's migration check does not mean product runtime acceptance is complete. Original goal/rules/structure are preserved, with only the date updated and this section appended.

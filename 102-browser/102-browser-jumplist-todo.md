@@ -106,10 +106,10 @@ Investigation revealed background timer reads history and exposes it to Windows 
 - Preserved boundaries: the master timer remains active, `checkForRemovals()` can delete history in response to Windows list removals, and native favicon-helper/runtime/package behavior remains UNKNOWN.
 - No build, runtime, or network acceptance is claimed.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 Non-Audit Check Notes
 
-- **Observed：**以最後 140 決策 `404ba7fbdaa` 及固定 140／153 source 比較，JSON／generated 保留 frequent=false、recent=false、tasks=true；master 沿用上游 true，沒有擅自停用靜態 shortcuts。
-- **Observed：**153 `_refreshPrefs()` 仍讀取三項設定，frequent=false 跳過 history SQL／favicon-cache branch；recent=false 新增 `clearRecentsList()`，避免殘留 OS recent list。tasks 仍保留，參數由 string 改為 array 不等於功能移除。固定三人與 parent 未發現此設定切面的新增退化。
-- **繼承邊界：**master=true 仍保留 timer；`checkForRemovals()` 在 feature guard 前執行，依使用者在 Windows 移除的 URL 清理 Places history，這是原文已記錄的雙向副作用。不能把 tasks-only 說成 timer 停止、完全無 history access 或整個 taskbar 無網路。
-- **UNKNOWN：**實際 package／profile pref delivery、Windows list／timer／history 與 OS integration；本輪未 build／runtime test。
-- **狀態結論：**保留 `prefs_only`，原關閉背景 frequent／recent 曝露並保留 tasks 的設定與 source guards 對應仍成立。原 goal／rules／結構與 patch_created 日期保留，只更新 last_updated 及追加本段；不改 master／JSON／source。
+- **Observed:** Compared against the final 140 decision `404ba7fbdaa` and pinned 140/153 source; JSON/generated retains `frequent=false`, `recent=false`, `tasks=true`; master follows upstream `true` without unilaterally disabling static shortcuts.
+- **Observed:** 153 `_refreshPrefs()` still reads all three settings; `frequent=false` skips the history SQL/favicon-cache branch; `recent=false` adds `clearRecentsList()` to avoid leaving a stale OS recent list. `tasks` is still retained, and changing its parameter from string to array does not equate to removing the feature. The fixed three-member team and parent found no new regressions in this configuration slice.
+- **Inherited boundaries:** `master=true` still keeps the timer active; `checkForRemovals()` runs before the feature guard and cleans Places history for URLs removed by the user in Windows, which is the bidirectional side effect already documented in the original text. Tasks-only must not be described as stopping the timer, having zero history access, or making the entire taskbar network-free.
+- **UNKNOWN:** Actual package/profile pref delivery, Windows list/timer/history, and OS integration; no build/runtime test was run in this round.
+- **Status conclusion:** Retain `prefs_only`; the mapping between disabling background `frequent`/`recent` exposure while keeping `tasks` and the source guards still holds. Original goal/rules/structure and `patch_created` date are preserved, with only `last_updated` updated and this section appended; master/JSON/source were not modified.

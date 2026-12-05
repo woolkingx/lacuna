@@ -8,11 +8,11 @@ last_updated: 2026-12-03T02:44:54+08:00
 
 # 133-security
 
-## 2026-10-29 Shared RS attachment 關聯待辦
+## 2026-10-29 Shared RS attachment related todo
 
-- `RemoteSecuritySettings.sys.mjs` 的 intermediates 使用 `cacheAll()`／`download()`，CRLite 使用 `downloadAsBytes()`；134 attachment master 的兩個入口 guard 已因資料保護風險回退；若將來重啟，可能改變資料取得及錯誤處理。需依本 security owner 核對 OneCRL、intermediates、CRLite 的本地資料、cache cleanup、錯誤及 freshness；不可假設 fallback 或現有資料必定足夠。
-- 134 擬將 master 接入 `Utils.shouldSkipRemoteActivity`：JS poll 提前返回時不會走其成功的 `changes-poll-end` 通知，因此 intermediates／CRLite 的該 poll-end 處理與 OneCRL 的 sync 更新不能假定發生。需核對既有資料、freshness 與其他觸發；不自行新增安全例外。
-- 保留既有 intermediates／CRLite／OCSP prefs 與安全資料；本 note 不授權新例外、改 pref 或清理資料。source 改動與 134 artifact 記於 `134-services/134-services-todo.md`；本項保持 `audit_pending`，尚未驗收。
+- Intermediates in `RemoteSecuritySettings.sys.mjs` use `cacheAll()`/`download()`, and CRLite uses `downloadAsBytes()`; the two entry guards on the 134 attachment master were rolled back due to data-protection risks; if re-enabled in the future, they may alter data retrieval and error handling. Verify local data, cache cleanup, errors, and freshness for OneCRL, intermediates, and CRLite under this security owner; do not assume fallback or existing data will suffice.
+- 134 proposes wiring the master into `Utils.shouldSkipRemoteActivity`: when the JS poll returns early, its successful `changes-poll-end` notification is not reached, so that poll-end handling for intermediates/CRLite and sync updates for OneCRL cannot be assumed to run. Verify existing data, freshness, and other triggers; do not add security exceptions unilaterally.
+- Retain existing intermediates/CRLite/OCSP prefs and security data; this note does not authorize new exceptions, pref changes, or data cleanup. Source changes and 134 artifacts are recorded in `134-services/134-services-todo.md`; this item remains `audit_pending` and is not yet verified.
 
 ## Conclusion
 
@@ -43,15 +43,15 @@ last_updated: 2026-12-03T02:44:54+08:00
 
 ## Changelog
 
-### 2026-12-03 - 解除 134-services 依賴並結案為 prefs_only
+### 2026-12-03 - Cleared 134-services dependency and closed as prefs_only
 
-- `134-services` 已完成 `134-utils.patch`（`LOAD_DUMPS=true`／`shouldSkipRemoteActivity=true`）與 `134-services-fallback.patch`（阻斷遠端附件下載、保留本地 cache／dump fallback），解除 Shared RS attachment 依賴阻塞；將本模組結案為 `prefs_only`。
-- 原檔備份於 `.trash/133-security-esr153-20261203/`；實際憑證運作、intermediates dump 讀取與零 Website Reporting 留待 build 後 live test 驗證。
+- `134-services` completed `134-utils.patch` (`LOAD_DUMPS=true`/`shouldSkipRemoteActivity=true`) and `134-services-fallback.patch` (blocking remote attachment downloads while preserving local cache/dump fallback), clearing the Shared RS attachment dependency blocker; closed this module as `prefs_only`.
+- Original files backed up in `.trash/133-security-esr153-20261203/`; actual certificate operation, intermediates dump reading, and zero Website Reporting await post-build live test verification.
 
-### 2026-12-03 - 決策確認並補齊全套 Website Reporting 關閉設定
+### 2026-12-03 - Decision confirmed and full Website Reporting disablement prefs added
 
-- **Owner 決策與 Prefs 補強：** 保留既有 10 項安全／憑證／TLS 設定不變；針對 ESR 153 上游將 `dom.reporting.enabled` 與 `dom.reporting.header.enabled` 預設翻為 `true` 之風險，比照 Tor／Mullvad 於 `133-security/133-security-prefs.json` 補上 `dom.reporting.enabled: false`、`dom.reporting.header.enabled: false`、`dom.reporting.crash.enabled: false`、`dom.reporting.featurePolicy.enabled: false`（搭配既有的 `security.csp.reporting.enabled: false` 與 `127-network` 的 `network.http.network_error_logging.enabled: false`，無需 source patch）。原檔備份於 `.trash/133-security-esr153-20261203/`。
-- **狀態與剩餘依賴：** 本模組自身的 Reporting prefs 已閉合；僅因頂部 **2026-10-29 Shared RS attachment 關聯待辦**（`RemoteSecuritySettings.sys.mjs` 的 intermediates／CRLite 更新依賴 `134-services` P1）尚未整合，維持 `audit_pending` 至 `134-services` 完成與 build/runtime 驗收。
+- **Owner decision and Prefs additions:** Retained the existing 10 security/certificate/TLS settings unchanged; to counter the risk of upstream ESR 153 flipping `dom.reporting.enabled` and `dom.reporting.header.enabled` defaults to `true`, aligned with Tor/Mullvad by adding `dom.reporting.enabled: false`, `dom.reporting.header.enabled: false`, `dom.reporting.crash.enabled: false`, and `dom.reporting.featurePolicy.enabled: false` to `133-security/133-security-prefs.json` (paired with existing `security.csp.reporting.enabled: false` and `127-network`'s `network.http.network_error_logging.enabled: false`, no source patch needed). Original files backed up in `.trash/133-security-esr153-20261203/`.
+- **Status and remaining dependencies:** This module's own Reporting prefs are closed; kept `audit_pending` only because the **2026-10-29 Shared RS attachment related todo** at the top (intermediates/CRLite updates in `RemoteSecuritySettings.sys.mjs` depending on `134-services` P1) was not yet integrated, pending `134-services` completion and build/runtime acceptance.
 
 ### 2026-10-14 - Fully disable website Reporting surfaces
 

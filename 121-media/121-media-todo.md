@@ -29,11 +29,11 @@ last_updated: 2026-12-02T23:42:14+08:00
 
 ## Changelog
 
-### 2026-12-02 - 決策確認維持 ICE baseline 與 PQ-DTLS 原生預設（結案為 prefs_only）
+### 2026-12-02 - Decision confirmed to keep ICE baseline and PQ-DTLS native defaults (closed as prefs_only)
 
-- **Owner 決策：** 保留 `121-media/121-media-prefs.json` 現有 13 項不變（WebRTC 維持可用，由 `ice.default_address_only: true`、`ice.no_host: true`、`ice.proxy_only_if_behind_proxy: true` 守住 host／local IP 不外露底線，不強制 `relay-only`；`Patch: none`）。
-- **ESR 153 新選項監看註記：** 針對 ESR 153 新增取代舊 `media.webrtc.enable_pq_dtls` 的兩個選項——`media.webrtc.enable_pq_hybrid_kex` 與 `media.webrtc.send_mlkem_keyshare`（原生預設皆為 `true`）——決策暫不覆寫、維持原生預設，**但列為後續實測必監看項目**（於 build 後實測時一併檢查實際 WebRTC DTLS/ML-KEM 協商、相容性、指紋影響以及 host/local IP 不外露）。原檔備份於 `.trash/121-media-esr153-20261202/`。
-- **狀態與待驗：** 結案轉為 `prefs_only`；尚待批次生成 `prefs-template.js`、build 與實際瀏覽器 WebRTC 實測監看。
+- **Owner decision:** Kept the existing 13 entries in `121-media/121-media-prefs.json` unchanged (WebRTC remains available, with `ice.default_address_only: true`, `ice.no_host: true`, and `ice.proxy_only_if_behind_proxy: true` maintaining the baseline of not exposing host/local IP addresses, without forcing `relay-only`; `Patch: none`).
+- **ESR 153 new options watch note:** For the two new options added in ESR 153 replacing the old `media.webrtc.enable_pq_dtls`—`media.webrtc.enable_pq_hybrid_kex` and `media.webrtc.send_mlkem_keyshare` (both native default `true`)—decided not to override them for now and keep the native defaults, **but flagged them as mandatory items to monitor in follow-up live testing** (checking actual WebRTC DTLS/ML-KEM negotiation, compatibility, fingerprint impact, and non-disclosure of host/local IPs during post-build live testing). Original files backed up in `.trash/121-media-esr153-20261202/`.
+- **Status and pending verification:** Closed and transitioned to `prefs_only`; pending batch generation of `prefs-template.js`, build, and live browser WebRTC testing and monitoring.
 
 ### 2026-10-15 - Established minimum WebRTC privacy principle
 

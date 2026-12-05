@@ -11,28 +11,28 @@ patch_updated: 2026-12-05
 
 # 102-browser-newtab
 
-## 2026-10-29 Shared RS attachment 關聯待辦
+## 2026-10-29 Shared RS attachment follow-up
 
-- `RemoteRenderer.sys.mjs` 的 JS／CSS records 使用 RS `attachments.download()`；134 attachment master guard 已回退；若將來重啟會影響此路徑。需在本 New Tab owner 對照既有 renderer report，核對資料缺失／fallback、錯誤與 New Tab UI 保留。
-- `RemoteRenderer` 的 RS `.get()` 使用 native `loadDumpIfNewer` 預設值；134 強制 `LOAD_DUMPS` 後，較新的 packaged dump 可替換對應 local RS collection。需核對 renderer metadata／cache 契約，不把 collection 替換寫成已清除全部 New Tab 資料。
-- 134 擬將 master 接入 `Utils.shouldSkipRemoteActivity`，影響 shared JS RS poll／sync 與空 DB 的 startup bundle；New Tab 的 RS consumers、local renderer 資料與返回契約需在本 todo 核對。這不控制不經該 gate 的 direct fetch 或 Rust client-local sync。
-- Frecency Boost favicon 等直接 `fetch()` 和 RS attachment API 不同；不得因 134 guard 存在就宣稱這些 direct paths 已受控。維持 `audit_pending`，本 note 不宣產品驗收。
+- JS/CSS records in `RemoteRenderer.sys.mjs` use RS `attachments.download()`; the 134 attachment master guard was rolled back; if re-enabled in the future, it will affect this path. Missing data/fallback, errors, and New Tab UI retention must be verified under this New Tab owner against the existing renderer report.
+- `RemoteRenderer` RS `.get()` uses the native `loadDumpIfNewer` default; once 134 forces `LOAD_DUMPS`, a newer packaged dump can replace the corresponding local RS collection. Renderer metadata/cache contracts must be verified without claiming collection replacement clears all New Tab data.
+- 134 plans to wire the master guard into `Utils.shouldSkipRemoteActivity`, affecting shared JS RS poll/sync and the startup bundle on an empty DB; New Tab's RS consumers, local renderer data, and return contracts must be verified in this todo. This does not control direct `fetch()` or Rust client-local sync that bypass this gate.
+- Direct `fetch()` paths such as Frecency Boost favicons differ from the RS attachment API; the existence of the 134 guard must not be used to claim these direct paths are controlled. Remains `audit_pending`; this note does not claim product acceptance.
 
 ## Conclusion
 
 Research provenance: [`2026-10-26-esr-153-102-newtab-research-report.md`](../docs/report/2026-10-26-esr-153-102-newtab-research-report.md)
 
-- Patch: 102-newtab.patch（已於 ESR 153 重建適配 `DiscoveryStreamFeed.sys.mjs` `fetchFromEndpoint()`，一併攔截普通 `fetch` 與 `OHTTP`）
-- Prefs: 102-newtab-prefs.json（搭配 `102-browser-prefs.json` 的 `patch.browser.newtab.enabled: true`）
-- **決策結果**：`patch_created`。依「切斷 New Tab 一切連網行為、只留本地行為」原則：
-  1. 重建 `102-newtab.patch` 將 `patch.browser.newtab.enabled`（fallback `true`）守衛上移至 `fetchFromEndpoint()` 入口（`if (!endpoint)` 之後），同時阻斷直接 `fetch` 與 `OHTTP`（`ObliviousHTTP.getOHTTPConfig`）。
-  2. 新增 `102-newtab-prefs.json` 關閉 ESR 153 所有遠端／遙測／廣告／個人化／天氣／桌布／體育／訊息／歸因 feeds，僅保留本機 New Tab UI 與歷史／書籤捷徑（`feeds.system.topsites`、`feeds.places`、`feeds.prefs`）。
-  3. 關於 2026-10-29 註記的 `RemoteRenderer.sys.mjs` RS attachment（供遠端推播新分頁版面），隨 `134-remotesettings` 統一治理；本模組已從源頭關閉相關遠端 feed 入口。
+- Patch: `102-newtab.patch` (rebuilt for ESR 153 to target `DiscoveryStreamFeed.sys.mjs` `fetchFromEndpoint()`, intercepting both regular `fetch` and `OHTTP`)
+- Prefs: `102-newtab-prefs.json` (paired with `patch.browser.newtab.enabled: true` in `102-browser-prefs.json`)
+- **Decision result:** `patch_created`. Following the principle of cutting off all New Tab network activity while retaining local behavior only:
+  1. Rebuilt `102-newtab.patch` to move the `patch.browser.newtab.enabled` (fallback `true`) guard up to the `fetchFromEndpoint()` entry (after `if (!endpoint)`), blocking both direct `fetch` and `OHTTP` (`ObliviousHTTP.getOHTTPConfig`).
+  2. Added `102-newtab-prefs.json` to disable all ESR 153 remote/telemetry/ads/personalization/weather/wallpaper/sports/messaging/attribution feeds, retaining only local New Tab UI and history/bookmark shortcuts (`feeds.system.topsites`, `feeds.places`, `feeds.prefs`).
+  3. Regarding the `RemoteRenderer.sys.mjs` RS attachment noted on 2026-10-29 (for remotely pushed New Tab layouts), it is governed centrally with `134-remotesettings`; this module has already closed the relevant remote feed entrypoints at the source.
 
 ## Re-audit Scope
 
 - Compare ESR 153 startup cache, component registry, Trainhop/Nimbus addon, remote renderer, wallpaper/topics/widgets, sponsor protection, and feed callers against the existing patch.
-- **140→153 pref migration note:** older Activity Stream／Discoverystream、Pocket、Spocs、layout and feed prefs were removed or reorganized; new `nova`, `selfLoading`, sponsor-protection, image-proxy, wallpaper and trainhop prefs may create coverage gaps.
+- **140→153 pref migration note:** older Activity Stream/Discoverystream, Pocket, Spocs, layout and feed prefs were removed or reorganized; new `nova`, `selfLoading`, sponsor-protection, image-proxy, wallpaper and trainhop prefs may create coverage gaps.
 - Do not assume the old New Tab disable list covers the new pref family or remote/content callers.
 - Verify whether any new entrypoint bypasses the existing `DiscoveryStreamFeed` gate or related prefs.
 - Record each result as `Observed`, `Inferred`, or `UNKNOWN`.
@@ -45,11 +45,11 @@ Research provenance: [`2026-10-26-esr-153-102-newtab-research-report.md`](../doc
 - Updated `102-newtab.patch` (`browser/modules/AboutNewTab.sys.mjs`) to resolve `NimbusFeatures.newtabTrainhop.ready()` immediately and skip `scheduleUpdateTrainhopAddonState()` when `patch.browser.newtab.enabled` is enabled, fixing blank `about:newtab` and missing `about:preferences#home` settings when Normandy/Nimbus is disabled.
 - Verified via Marionette (`customizeBtn: True`, `searchBox: True`, `topSites: True`, `feedCount: 25`, `hasAboutPrefsFeed: True`).
 
-### 2026-12-03 - 重建 102-newtab.patch（含 OHTTP）並補齊 102-newtab-prefs.json 切斷所有遠端 feeds（結案為 patch_created）
+### 2026-12-03 - Rebuilt 102-newtab.patch (with OHTTP) and completed 102-newtab-prefs.json to cut off all remote feeds (closed as patch_created)
 
-- 依 owner「New Tab 切斷一切連網、只留本地行為」決策，重建 `102-newtab.patch` 適配 ESR 153 `DiscoveryStreamFeed.sys.mjs` `fetchFromEndpoint()`（`L432`），在 `patch.browser.newtab.enabled` 為 `true` 時直接 `return null;`，同時封死直接 `fetch` 與 `OHTTP`。
-- 建立 `102-newtab-prefs.json` 關閉 ESR 153 新增與既有全部遠端／廣告／遙測／個人化／天氣／桌布／體育／訊息／歸因 feeds（保留本地 UI、歷史／書籤捷徑）。
-- 原檔備份於 `.trash/102-newtab-esr153-20261203/`；驗證 `sha256` 還原一致與 `git apply --check` 通過，實際零連線行為留待 build 後 live test 驗證。
+- Per owner decision ("cut off all New Tab networking, keep local behavior only"), rebuilt `102-newtab.patch` for ESR 153 `DiscoveryStreamFeed.sys.mjs` `fetchFromEndpoint()` (`L432`) to `return null;` immediately when `patch.browser.newtab.enabled` is `true`, blocking both direct `fetch` and `OHTTP`.
+- Created `102-newtab-prefs.json` to disable all new and existing ESR 153 remote/ad/telemetry/personalization/weather/wallpaper/sports/messaging/attribution feeds (retaining local UI and history/bookmark shortcuts).
+- Original files backed up in `.trash/102-newtab-esr153-20261203/`; verified `sha256` restoration consistency and `git apply --check` pass, while actual zero-connection behavior remains to be verified by post-build live tests.
 
 ### 2026-10-14 - Re-audit required after ESR 153 New Tab changes
 

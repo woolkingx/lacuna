@@ -18,19 +18,19 @@ patch_created: 2026-03-18
 
 ## Changelog
 
-### 2026-12-03 - 結案為 patch_created（確認 ESR 153 apply-check 通過且 prefs-template 已重新生成）
+### 2026-12-03 - Closed as patch_created (confirmed ESR 153 apply-check pass and prefs-template regenerated)
 
-- 確認 `103-preferences.patch`（`Preferences::ReadSavedPrefs()` 自動複製 `prefs-template.js`）通過 ESR 153 `git apply --check`，且 `scripts/generate_prefs.py` 已對齊 `firefox-esr-153.x` 並重新生成 `100-custom/prefs-template.js`（334 項 prefs）。
-- 原檔備份於 `.trash/scripts-esr153-20261203/`；實際首次啟動自動複製 `prefs.js` 留待整合與 build 後 live test 驗證。
+- Confirmed `103-preferences.patch` (`Preferences::ReadSavedPrefs()` auto-copies `prefs-template.js`) passes ESR 153 `git apply --check`, and `scripts/generate_prefs.py` has been aligned to `firefox-esr-153.x` and regenerated `100-custom/prefs-template.js` (334 prefs).
+- Original files backed up in `.trash/scripts-esr153-20261203/`; actual first-launch `prefs.js` auto-copy remains to be verified after integration and post-build live testing.
 
 ### 2026-03-18 - Split patch: removed telemetry-default hunks
 
 - Telemetry `TelemetryPrefValue()` hunks moved to `124-toolkit-telemetry-default.patch` (was duplicated)
 - This patch now only contains the prefs-template auto-copy logic (ReadSavedPrefs hunk)
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 non-audit inspection note
 
-- **Observed／歷史：**保留最新b8cee0544f8的March18分拆本文與Changelog；目前103 artifact只有ReadSavedPrefs copy hunk，不恢復舊TelemetryPrefValue重複效果。歷史124 telemetry名對應目前實際追蹤的 `142-toolkit/142-toolkit-telemetry-default.patch`，不建立第二個owner。
-- **153整合：**`modules/libpref/Preferences.cpp:4660+` 等於HEAD，直接解析profile prefs.js，沒有template hook；forward scoped cached apply-check=0、reverse=1。固定140 commit亦無hook，不能把patched working140混成fixed baseline或稱153新移除。依handbook schema的patch_created=file exists且applied，改audit_pending，不以機械可套用或runtime未知替代整合證據。
-- **契約資格：**artifact在prefs.js缺失時，從NS_GRE_DIR下找prefs-template.js，CopyTo(profileParent,prefs.js)後走native open；已有prefs.js不覆寫，失敗非fatal。`toolkit/xre/nsXREDirProvider.cpp:390–397` 區分mGREDir與mGREBinDir，故原exe-dir用語不代表所有平台實際部署位置。沒有first-ever marker；缺檔可再次觸發，不保證任意copy失敗後都可重試或是每次啟動強制套用。
-- **邊界／UNKNOWN：**generate_prefs.py仍只部署firefox-esr-140.9（另有100-prefs-template audit_pending），153產物／GRE topology／new-profile載入仍未驗收；不自行重設portable/profile架構，不聲稱目前build壞掉。只追加本段及status／last_updated，保留原文，原記錄無patch_created／security_audit日期故不新增；未改source／patch／pref／policy、未build或runtime test。
+- **Observed / History:** Preserved the latest `b8cee0544f8` March 18 split body and Changelog; currently the 103 artifact only has the `ReadSavedPrefs` copy hunk without restoring the old duplicate `TelemetryPrefValue` effect. The historical 124 telemetry name corresponds to the currently tracked `142-toolkit/142-toolkit-telemetry-default.patch` without creating a second owner.
+- **153 integration:** `modules/libpref/Preferences.cpp:4660+` matches HEAD, parsing profile `prefs.js` directly without the template hook; forward scoped cached `apply-check=0`, `reverse=1`. The fixed 140 commit also lacks the hook, so patched working 140 cannot be conflated with fixed baseline or claimed newly removed in 153. Per handbook schema `patch_created = file exists and applied`, status was changed to `audit_pending`, without substituting mechanical applicability or unknown runtime for integration evidence.
+- **Contract qualification:** When `prefs.js` is missing, the artifact looks up `prefs-template.js` under `NS_GRE_DIR`, runs `CopyTo(profileParent, prefs.js)`, and falls through to native open; existing `prefs.js` is not overwritten, and failure is non-fatal. `toolkit/xre/nsXREDirProvider.cpp:390-397` distinguishes `mGREDir` from `mGREBinDir`, so the original "exe-dir" phrasing does not represent the actual deployment location on all platforms. There is no first-ever marker; a missing file can trigger it again, without guaranteeing retry after arbitrary copy failures or forced application on every launch.
+- **Boundaries / UNKNOWN:** `generate_prefs.py` then still deployed only `firefox-esr-140.9` (with `100-prefs-template` `audit_pending`), and 153 outputs / GRE topology / new-profile loading remained unaccepted; do not redesign portable/profile architecture on our own or claim the current build is broken. Only that section and `status`/`last_updated` were appended while preserving the original body (no `patch_created`/`security_audit` dates added where absent in that snapshot); no source/patch/pref/policy edits, builds, or runtime tests were run.

@@ -18,17 +18,17 @@ security_audit: 2026-01-03
 
 ## Recheck Scope
 
-- Compare ESR 140／153 FxAccounts initialization and dependent-service callers.
+- Compare ESR 140/153 FxAccounts initialization and dependent-service callers.
 - Confirm Send Tab has no independent enable path or unauthenticated fallback.
 - Confirm Sync and Monitor remain dependent on FxAccounts.
 - Record only coverage changes as `Observed / Inferred / UNKNOWN`; do not redesign the existing gate.
 
 ## Changelog
 
-### 2026-12-03 - 配對結案為 no_patch_needed（由 134-identity-prefs.json 單一控制點＋端點清空覆蓋）
+### 2026-12-03 - Closed as no_patch_needed (covered by 134-identity-prefs.json single control point + endpoint clearing)
 
-- 複查 ESR 153 `FxAccounts.sys.mjs`、`Weave.sys.mjs`、`browser-sync.js`、`AboutProtectionsParent` 與 `LoginBreaches`：在無舊帳號的隨身設定檔下，`identity.fxaccounts.enabled = false` 搭配 `134-identity-prefs.json` 新增的 `pairing.enabled=false` 與 7 項 FxA／TokenServer URL 清空，已完整覆蓋 FxAccounts、Send Tab、Sync 與 Monitor 依賴；與 `134-identity-todo.md`、`134-sync-todo.md` 同步結案為 `no_patch_needed`。
-- 原檔備份於 `.trash/134-identity-esr153-20261203/`；實際運行期無連線留待 build 後 live test 驗證。
+- Re-checked ESR 153 `FxAccounts.sys.mjs`, `Weave.sys.mjs`, `browser-sync.js`, `AboutProtectionsParent`, and `LoginBreaches`: under a portable profile without legacy accounts, `identity.fxaccounts.enabled = false` combined with `pairing.enabled = false` and clearing 7 FxA/TokenServer URLs added in `134-identity-prefs.json` fully covers FxAccounts, Send Tab, Sync, and Monitor dependencies; closed synchronously with `134-identity-todo.md` and `134-sync-todo.md` as `no_patch_needed`.
+- Original files backed up in `.trash/134-identity-esr153-20261203/`; actual zero runtime network connections remain pending post-build live test verification.
 
 ### 2026-10-14 - ESR 153 dependency-gate recheck required
 

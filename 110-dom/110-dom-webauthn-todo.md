@@ -12,8 +12,8 @@ last_updated: 2026-12-03T20:22:00+08:00
 ## Conclusion
 
 - Patch: none
-- Prefs: `110-dom-prefs.json`（`security.webauthn.related_origin_requests_mode = 2`，`MODE_PROMPT`）
-- 依 owner 決策保留 `MODE_PROMPT`（`2`）：跨子網域／關聯網域 WebAuthn 請求先顯示同意提示窗再發起 `.well-known/webauthn` 驗證，避免靜默失敗，同時納入 `110-dom-prefs.json` 顯式納管。
+- Prefs: `110-dom-prefs.json` (`security.webauthn.related_origin_requests_mode = 2`, `MODE_PROMPT`)
+- Per owner decision, retained `MODE_PROMPT` (`2`): cross-subdomain / related-origin WebAuthn requests display a consent prompt before initiating `.well-known/webauthn` verification to avoid silent failures, while explicitly managing it in `110-dom-prefs.json`.
 
 ## Audit
 
@@ -21,11 +21,11 @@ last_updated: 2026-12-03T20:22:00+08:00
 - `dom/webauthn/nsIWebAuthnRelatedOriginFetcher.idl:20-23`:
   - `MODE_DISABLED = 0`
   - `MODE_NO_PROMPT = 1`
-  - `MODE_PROMPT = 2`（預設值）
+  - `MODE_PROMPT = 2` (default)
 - `dom/webauthn/WebAuthnRelatedOriginFetcher.sys.mjs:64,89`:
   - `xhr.open("GET", \`https://${aRpId}/.well-known/webauthn\`);`
-- `dom/webauthn/WebAuthnTransactionParent.cpp:535`: 讀取 `StaticPrefs::security_webauthn_related_origin_requests_mode()`。
+- `dom/webauthn/WebAuthnTransactionParent.cpp:535`: reads `StaticPrefs::security_webauthn_related_origin_requests_mode()`.
 
 ### Pending decisions
-1. 評估 `security.webauthn.related_origin_requests_mode` 是否應預設設為 `0`（`MODE_DISABLED`，避免網站觸發額外 `.well-known/webauthn` 外連），或保留 `2`（使用者互動後才發起提示）並納入 `200-ui` 考量。
-2. 評估相容性影響（部分跨子網域／關聯網域 passkey 登入可能依賴 ROR）。
+1. Evaluate whether `security.webauthn.related_origin_requests_mode` should default to `0` (`MODE_DISABLED`, preventing sites from triggering extra `.well-known/webauthn` outbound requests), or retain `2` (prompting after user interaction) with `200-ui` considerations.
+2. Evaluate compatibility impact (some cross-subdomain / related-origin passkey logins may rely on ROR).

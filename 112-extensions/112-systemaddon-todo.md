@@ -16,21 +16,21 @@ patch_created: 2026-01-11
 - Prefs: none
 - System addons auto-update from Mozilla servers without user action. Patch intercepts XPIInstall system addon update mechanism to prevent background downloads.
 
-### 2026-12-02 - 決策確認並依 ESR 153 重建 patch
+### 2026-12-02 - Decision Confirmed and Patch Rebuilt for ESR 153
 
-- **決策與 Prefs：** 維持 `XPIInstall.updateSystemAddons()` 入口早退 guard（回傳 resolved `undefined`），`patch.extensions.systemaddon.enabled = true` 由 `112-extensions/112-locale-trigger-prefs.json` 承載（搭配 `112-extensions-prefs.json` 的 `extensions.systemAddon.update.enabled = false`）。
-- **ESR 153 patch 重建與驗證：** 對 `firefox-esr-153.x`（`508788b6f83`）`toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs` 由 scoped `git diff`（`diff --check` 無錯誤）重建 `112-systemaddon.patch`（對齊 ESR 153 blob index 與行號），隨後以 `git apply -R` 還原 source（SHA256 `e002d26ed8e4c9e77bca2efddca2b8c6b99d0a9eed6468d93979faf7ab24e3e4` 一致）並通過 `git apply --check`（exit 0）。原檔備份於 `.trash/112-systemaddon-esr153-20261202/`。
-- **剩餘依賴／UNKNOWN：** 維持 `audit_pending`；尚未實際套用與 build，runtime/set 保留與網路行為仍待後續整合與驗收。
+- **Decision & Prefs:** Kept the early-return guard at the `XPIInstall.updateSystemAddons()` entry point (returning resolved `undefined`), with `patch.extensions.systemaddon.enabled = true` carried by `112-extensions/112-locale-trigger-prefs.json` (paired with `extensions.systemAddon.update.enabled = false` in `112-extensions-prefs.json`).
+- **ESR 153 patch rebuild & verification:** Rebuilt `112-systemaddon.patch` from scoped `git diff` (`diff --check` clean) against `firefox-esr-153.x` (`508788b6f83`) `toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs` (aligned to ESR 153 blob index and line numbers), then reverted source with `git apply -R` (SHA256 `e002d26ed8e4c9e77bca2efddca2b8c6b99d0a9eed6468d93979faf7ab24e3e4` matched) and passed `git apply --check` (exit 0). Original file backed up in `.trash/112-systemaddon-esr153-20261202/`.
+- **Remaining dependencies / UNKNOWN:** Remained `audit_pending`; not yet applied or built, and runtime/set preservation and network behavior remain pending subsequent integration and acceptance.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解
+### 2026-10-15 - ESR 153 Non-Audit Inspection Notes
 
-- **Observed／完整入口效果：**artifact在async updateSystemAddons最前，以patch.extensions.systemaddon.enabled（default true）早退；locale-trigger JSON與template274為true。true跳過location lookup／safe-mode check／URL formatting／cleanup／metadata fetch／copy-download／installAddonSet整項工作，false仍走完整native operation，不縮減成只有一個network call的guard。
-- **應用／contract：**153實際 `toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs:4446–4609` 已完整讀取、等於HEAD，沒有custom guard；forward scoped cached apply-check=0、reverse=1。async裸return是resolved undefined，與 `toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs:3651–3655` 的return-wrapper及AddonManager await caller相容；不是另造return物件／success payload。
-- **native mitigation與activation：**`toolkit/mozapps/extensions/AddonManager.sys.mjs:1354–1361,1438–1445` 的systemUpdateEnabled在現有native false下已skip已知normal background caller。production搜尋只見該caller／wrapper／comment，未發現已啟動的bypass，也未觀測傳輸；不把method具network capability寫成現在必然下載。但這不等於custom whole-entry guard已整合，也不能刪去它會跳過的本機副作用。
-- **狀態／歷史／UNKNOWN：**fixed140 baseline未加guard，patched working140有；這是153尚待整合project effect，不宣稱upstream153新刪除。JS-only Services.prefs無103 StaticPrefs依賴；依schema exists且applied改audit_pending。保留f78d原本文／patch_created:2026-01-11，原無security_audit不新增；只追加註解與status／last_updated，未改source／patch／pref／policy、未apply/build/runtime test。不藉此決定packaged addon mounting、一般manual install/update或shutdown策略；實際profile／systemaddon location／network outcome未驗收。
+- **Observed / full entry effect:** The artifact returns early at the very beginning of `async updateSystemAddons` based on `patch.extensions.systemaddon.enabled` (default `true`); `locale-trigger` JSON and template line 274 are `true`. When `true`, it skips location lookup / safe-mode check / URL formatting / cleanup / metadata fetch / copy-download / `installAddonSet` as a whole; `false` runs the full native operation, not narrowing to a single-network-call guard.
+- **Application / contract:** ESR 153 `toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs:4446–4609` was read in full, matches HEAD, and has no custom guard; forward scoped cached apply-check=0, reverse=1. A bare `return` in an `async` function resolves to `undefined`, compatible with the return-wrapper in `toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs:3651–3655` and AddonManager `await` callers rather than fabricating a return object/success payload.
+- **Native mitigation & activation:** `systemUpdateEnabled` in `toolkit/mozapps/extensions/AddonManager.sys.mjs:1354–1361,1438–1445` already skips known normal background callers under the current native `false` setting. Production search found only that caller/wrapper/comment with no active bypass and no observed transmissions; network capability in the method is not documented as guaranteed download. However, this is not equivalent to integrating the custom whole-entry guard, nor can the local side effects it skips be removed.
+- **Status / history / UNKNOWN:** The `fixed140` baseline had no guard while `patched working140` did; this is a project effect pending integration in 153, not claimed as newly deleted by upstream 153. JS-only `Services.prefs` has no `103` StaticPrefs dependency; per schema (exists and unapplied), updated status to `audit_pending`. Preserved original `f78d` body and `patch_created: 2026-01-11`, with no `security_audit` added; only appended notes and updated `status`/`last_updated`, with no source/patch/pref/policy edits or apply/build/runtime tests. This does not decide packaged addon mounting, general manual install/update, or shutdown policy; actual profile/systemaddon location/network outcomes remain unverified.
 
 ## Changelog
 
-### 2026-12-03 - 狀態收斂為 patch_created（ESR 153 移植與 apply-check 已確認）
+### 2026-12-03 - Status Converged to patch_created (ESR 153 Migration and apply-check Confirmed)
 
-- 確認本模組對應之 ESR 153 patch／prefs 已於本輪遷移完成且 `git apply --check` 通過，正式將狀態由 `audit_pending` 收斂為 `patch_created`；原檔備份於 `.trash/converge-17-esr153-20261203/`，實際執行期行為留待 build 後 live test 驗證。
+- Confirmed that this module's corresponding ESR 153 patch/prefs migration completed in this round and `git apply --check` passed; formally converged status from `audit_pending` to `patch_created`. Original file backed up in `.trash/converge-17-esr153-20261203/`; actual runtime behavior remains to be verified via live tests after build.

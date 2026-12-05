@@ -13,43 +13,43 @@ Research provenance: [`2026-10-26-esr-153-102-urlbar-research-report.md`](../doc
 
 ## Conclusion
 
-- Patch: none. 沿用140決策，不新增URLbar source patch；撤回本輪early-return及孤立syncIfEmpty修改候選。
+- Patch: none. Following the 140 decision, no URLbar source patch is added; the early-return and isolated `syncIfEmpty` modification candidates from this round are withdrawn.
 - Prefs: existing artifacts provide controls for search suggestions, QuickSuggest, Merino general endpoint, Weather/Geo feature paths, and speculative connections.
 - Static Explore: complete route map disproves the old claim that all URLbar traffic exits through Merino.
 - Independent route: idle `UrlbarSearchTermsPersistence.init()` creates `RemoteSettings("urlbar-persisted-search-terms")` and calls `.get()` without a `showSearchTerms.enabled` gate.
 - Weather report has an explicit endpoint override; hourly forecast has a separate direct-fetch capability, although no production URLbar caller was found in the bounded inventory.
-- Decision: `no_patch_needed`。本todo的153研究／處置決策結案；不新增專屬prefs。Effective profile、build、runtime及wire屬後續產品驗收，不阻塞本研究決策。
+- Decision: `no_patch_needed`. The 153 research/disposition decision for this todo is closed; no dedicated prefs are added. Effective profile, build, runtime, and wire checks belong to downstream product acceptance and do not block this research decision.
 - Cross-todo check found no completed precedent: `134-services/134-remotesettings` and `134-services/134-utils` both document that their RemoteSettings patch artifacts are not integrated into ESR-153 source; `102-translations` likewise retains `syncIfEmpty`/runtime UNKNOWN.
-- Owner routing: RemoteSettings沿用既有134-services分工；ESR-153遷移及URLbar collection的get／timer／push覆蓋已記入[`134-services/134-remotesettings-todo.md`](../134-services/134-remotesettings-todo.md)。不在URLbar重複建立控制；134遷移進度與本todo決策結案分開。
+- Owner routing: RemoteSettings continues under the existing `134-services` ownership split; ESR-153 migration and `get`/`timer`/`push` coverage for the URLbar collection are recorded in [`134-services/134-remotesettings-todo.md`](../134-services/134-remotesettings-todo.md). Controls are not duplicated in URLbar; 134 migration progress and this todo's decision closure remain separate.
 
 ## Note
 
-Initial audit (2026-01-03) incorrectly assumed native prefs sufficient while missing UrlbarSearchTermsPersistence RemoteSettings dependency. The later “Merino single network exit” rationale is withdrawn by the 2026-10-29 bounded Explore evidence. 處置仍沿用140：URLbar不新增patch／專屬prefs，共用RS由134-services負責。
+Initial audit (2026-01-03) incorrectly assumed native prefs sufficient while missing UrlbarSearchTermsPersistence RemoteSettings dependency. The later “Merino single network exit” rationale is withdrawn by the 2026-10-29 bounded Explore evidence. Disposition continues the 140 decision: no new URLbar patch or dedicated prefs, and shared RS is owned by `134-services`.
 
-### 2026-10-29 - 134 shared gate 相關待辦
+### 2026-10-29 - 134 shared gate related todo
 
-- `SuggestBackendRust.sys.mjs` 建立 shared Rust RS service 前檢查 `Utils.shouldSkipRemoteActivity`；134 若以既有 RS master 接入此 native gate，會影響這條 URLbar Rust Suggest 初始化路徑。需在 `134-remotesettings-todo.md` 與本項的原功能／返回契約一同核對 true／false／missing；不能將 JS 層 guard 直接擴稱所有 Rust clients 已受控。
-- `UrlbarProviderQuickSuggest.sys.mjs` 的 interest ranking 在 suggestion 有 categories 時呼叫 `ContentRelevancyManager.score()`；該 shared toolkit service 的背景 interest-data 填入可經 Rust RemoteSettings sync／attachment。此關聯與 `134-remotesettings-todo.md` 一起追蹤，不把 toolkit service 的全部功能視為 URLbar 專有，也不憑此撤銷本項 `no_patch_needed` 決策。
-- `UrlbarSearchTermsPersistence` 的 `.get()` 未傳 `loadDumpIfNewer`；134 的 `LOAD_DUMPS` guard 可使 native getter 在 packaged dump 較新時匯入並替換該本地 RS collection。此為條件式資料契約，須與 local records／手動搜尋一同核對；不是一般使用者檔案已被清除的證據。
-- 保留現行 `no_patch_needed` 研究決策，不因此新增 URLbar patch 或宣驗收完成。手動搜尋／導航及一般網頁下載維持既有邊界；相關 shared 實作完成前仍是待處理依賴。
+- `SuggestBackendRust.sys.mjs` checks `Utils.shouldSkipRemoteActivity` before creating the shared Rust RS service; if 134 wires the existing RS master into this native gate, it will affect this URLbar Rust Suggest initialization path. True/false/missing return contracts must be verified jointly in `134-remotesettings-todo.md` against this item's original behavior; JS-layer guards cannot be extrapolated as controlling all Rust clients.
+- `UrlbarProviderQuickSuggest.sys.mjs` interest ranking calls `ContentRelevancyManager.score()` when a suggestion has categories; background interest-data population for that shared toolkit service can occur via Rust RemoteSettings sync/attachment. This relation is tracked alongside `134-remotesettings-todo.md`, without treating the entire toolkit service's functionality as URLbar-specific or revoking this item's `no_patch_needed` decision.
+- `UrlbarSearchTermsPersistence`'s `.get()` does not pass `loadDumpIfNewer`; 134's `LOAD_DUMPS` guard can prevent the native getter from importing and replacing that local RS collection when a packaged dump is newer. This is a conditional data contract to verify alongside local records and manual search, not evidence that general user data has been cleared.
+- Maintain the current `no_patch_needed` research decision without adding a URLbar patch or claiming acceptance complete. Manual search/navigation and general web downloads keep existing boundaries; related shared implementations remain pending dependencies until completed.
 
-### 2026-10-29 - 決策收尾
+### 2026-10-29 - Decision closure
 
-上述Conclusion為現行決策。下方audit_pending描述保留為歷史觀察，不再作為本todo當前狀態；兩份誤建URLbar plan已撤回，不執行。
+The Conclusion above is the current decision. The `audit_pending` descriptions below are preserved as historical observations and no longer represent this todo's current status; the two mistakenly created URLbar plans have been withdrawn and will not be executed.
 
-### 2026-10-15 - ESR 153 非 audit 檢查註解（歷史）
+### 2026-10-15 - ESR 153 non-audit inspection note (historical)
 
-- **Observed／歷史資格：**保留f78d原文及security_audit日期；原「全部經Merino」不是目前可支持的全出口結論。153 BrowserGlue約1076派發browser-idle-startup，BrowserComponents.manifest:133註冊UrlbarSearchTermsPersistence.init；fixed140亦有同註冊。實際 `browser/components/urlbar/UrlbarSearchTermsPersistence.sys.mjs:68–100` 在78建立獨立RemoteSettings client、83呼叫get，沒有showSearchTerms.enabled初始化gate。`services/settings/RemoteSettingsClient.sys.mjs:445–454` 的get預設syncIfEmpty=true；dump／cache可能避免實際HTTP，不宣稱cold cache必然傳輸。這是繼承缺口，不是153新引入的RS。
-- **既有pref仍有效：**JSON／template的Merino通用endpoint空字串會擋預設Merino呼叫；showSearchTerms=false仍控制feature／UI，但不阻止上述init，非dead key。QuickSuggest masters／all／sponsored／dataCollection及search suggestions已設false。GeolocationUtils仍走Merino；不擴大到明確使用者提交搜尋或重做所有provider。
-- **Weather更正：**153有獨立report／hourly endpoint能力，但不能以存在endpoint就判定啟動。實際desktop firefox.js:469的weather.featureGate=false；UrlbarPrefs的true factory fallback不是desktop實際預設。SuggestFeature.update仍要求QuickSuggest master與Weather其他enablement，project all／sponsored等false；未證明Weather bypass。保留原default-off資格，不宣稱所有Merino每次呼叫都受通用endpoint限制。
-- **共用RS控制已補查：**`134-services/134-remotesettings-prefs.json`及template既有services.settings.server=https://%.invalid，不能漏掉後就逕改status。但153 `services/settings/Utils.sys.mjs:52–90` 對RELEASE_OR_BETA忽略非allowlisted override，除非testing／devtools等例外。Observed milestone=153.4.0與init.configure的macro推導，故正常release路徑推定不採用此invalid override；不是以branding／official或僅update-channel判斷。Utils／Attachments目前等於HEAD，Utils沒有patch.services.settings.enabled guard，原 `134-services/134-utils.patch` 的相關依賴未實作；distribution policy也沒有DisableRemoteSettingsAndAcceptSecurityConsequences。未替owner新增全域disable決策。
-- **結論／UNKNOWN：**固定team及parent在補查共用控制後改no_patch_needed→audit_pending：原all-network完成證據尚未閉合，需由既有RS控制owner整合／驗收，不自創URLbar修補範圍。只追加今日註解及status／last_updated，原本文與security_audit保留；未改source／patch／pref／policy、未build／runtime test。實際package宏、環境例外、profile、cache／dump及網路流量仍未知，不把條件式source capability寫成已下載或已傳輸。
+- **Observed / Historical qualification:** Preserved `f78d` original text and `security_audit` date; the old "all exits via Merino" claim is not a currently supportable full-exit conclusion. 153 BrowserGlue (~1076) dispatches `browser-idle-startup`, and `BrowserComponents.manifest:133` registers `UrlbarSearchTermsPersistence.init`; fixed 140 has the same registration. Actual `browser/components/urlbar/UrlbarSearchTermsPersistence.sys.mjs:68-100` creates an independent RemoteSettings client at line 78 and calls `get` at line 83 without a `showSearchTerms.enabled` initialization gate. `services/settings/RemoteSettingsClient.sys.mjs:445-454` `get` defaults to `syncIfEmpty=true`; dumps/caches may avoid actual HTTP, so cold-cache transmission is not claimed as inevitable. This is an inherited gap, not a new RS introduction in 153.
+- **Existing prefs remain effective:** The generic Merino empty-string endpoint in JSON/template blocks default Merino calls; `showSearchTerms=false` still controls feature/UI, though it does not prevent the `init` above, and is not a dead key. QuickSuggest masters/`all`/`sponsored`/`dataCollection` and search suggestions are set to `false`. `GeolocationUtils` still uses Merino; this does not expand to explicit user-submitted searches or reworking all providers.
+- **Weather correction:** 153 has independent `report`/`hourly` endpoint capabilities, but the existence of an endpoint does not prove activation. Desktop `firefox.js:469` sets `weather.featureGate=false`; `UrlbarPrefs`'s `true` factory fallback is not the desktop default. `SuggestFeature.update` still requires the QuickSuggest master and other Weather enablement, while project `all`/`sponsored` etc. are `false`; no Weather bypass was proven. Original default-off qualification is preserved, without claiming every Merino call is constrained by the generic endpoint.
+- **Shared RS controls checked:** `134-services/134-remotesettings-prefs.json` and template already set `services.settings.server=https://%.invalid` and must not be overlooked when changing status. However, 153 `services/settings/Utils.sys.mjs:52-90` ignores non-allowlisted overrides for `RELEASE_OR_BETA`, barring testing/devtools exceptions. Observed `milestone=153.4.0` and `init.configure` macro derivation indicate normal release paths are inferred not to adopt this invalid override (not judged solely by branding/official or update-channel). `Utils`/`Attachments` currently match HEAD; `Utils` lacks the `patch.services.settings.enabled` guard, and related dependencies from the original `134-services/134-utils.patch` are unimplemented; distribution policy also lacks `DisableRemoteSettingsAndAcceptSecurityConsequences`. No new global disable decision is made on behalf of the owner.
+- **Conclusion / UNKNOWN:** Fixed team and parent changed `no_patch_needed` → `audit_pending` after checking shared controls: original all-network completion evidence is not closed and requires integration/acceptance by the existing RS control owner rather than inventing new URLbar patch scope. Only that day's note and `status`/`last_updated` were appended, preserving the original body and `security_audit`; no source/patch/pref/policy edits, builds, or runtime tests were performed. Actual package macros, environment exceptions, profiles, caches/dumps, and network traffic remain unknown, and conditional source capabilities are not written as already downloaded or transmitted.
 
-### 2026-12-03 - ESR 153.8 新增 Urlbar Suggestions Prefs 待辦
+### 2026-12-03 - ESR 153.8 new Urlbar Suggestions prefs todo
 
-- **Observed 缺口：**`140.9 → 153.8.0esr` 比對發現以下地址列建議 prefs 預設為 `true` 且尚未納入 `prefs-template.js`：
+- **Observed gap:** `140.9 → 153.8.0esr` comparison found the following URLbar suggestion prefs default to `true` and were not yet included in `prefs-template.js`:
   - `browser.urlbar.suggest.importantDates`
   - `browser.urlbar.suggest.wikipedia`
   - `browser.urlbar.suggest.yelpRealtime`
   - `browser.urlbar.allowSearchSuggestionsForSimpleOrigins`
-- **Resolved：**已於 `102-urlbar-merino-prefs.json` 將上述 4 項新建議 prefs 設為 `false`，收斂為 `prefs_only`。
+- **Resolved:** Set the 4 new suggestion prefs above to `false` in `102-urlbar-merino-prefs.json`, converging to `prefs_only`.
