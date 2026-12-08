@@ -14,6 +14,8 @@ All notable changes to Lacuna are documented here.
 - **Hierarchical settings pane & maintenance buttons (`200-ui`):** Updated `about:preferences#lacuna` (`generate_pane.py`) with indented parent/child trees (`45` preference controls across `12` sections including `Portable Mode`), inverse cross-module FxAccounts/Sync linkage with 7-URL `clearUserPref` Option A restoration, one-way `feature -> *.hide` category sync, and top **Sync / Clean Legacy Overrides** and **Reset All Lacuna Settings** buttons.
 - **Runtime console error guards (`134-services` / `102-browser` / `112-extensions` / `142-toolkit`):** Added `patch.services.fxaccounts.enabled`, `patch.browser.fxaccounts.guard.enabled`, `patch.toolkit.fxa_callers.guard.enabled`, `patch.browser.canvas_prompt.guard.enabled`, `patch.browser.actors.favicon_scheme_guard.enabled`, `patch.browser.ext_browser.window_guard.enabled`, `patch.toolkit.rfp_loadcontext_guard.enabled`, `patch.extensions.closed_conduit_guard.enabled`, and `patch.extensions.top_non_pb_window_guard.enabled` (`&&` conjunct / expected-value guard contracts).
 
+*本次 change by gemini hydrogen.. XD*
+
 ## [153.8.0-l2] - 2026-12-05
 
 ### UI
