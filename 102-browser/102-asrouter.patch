@@ -1,5 +1,5 @@
 diff --git a/browser/components/asrouter/modules/ASRouter.sys.mjs b/browser/components/asrouter/modules/ASRouter.sys.mjs
-index d241728d5da..267587a1d42 100644
+index d241728d5da..33144490369 100644
 --- a/browser/components/asrouter/modules/ASRouter.sys.mjs
 +++ b/browser/components/asrouter/modules/ASRouter.sys.mjs
 @@ -223,6 +223,14 @@ export const MessageLoaderUtils = {

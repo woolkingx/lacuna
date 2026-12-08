@@ -1,0 +1,15 @@
+{
+  "description": "Toolkit extension runtime error guards returning expected values",
+  "category": "extensions",
+  "directory": "112-extensions",
+  "preferences": {
+    "patch.extensions.closed_conduit_guard.enabled": {
+      "value": true,
+      "description": "Skips sendRemoveListener IPC in ExtensionChild ProxyAPIImplementation.removeListener() after ChildAPIManager.close() cleared conduit.actor."
+    },
+    "patch.extensions.top_non_pb_window_guard.enabled": {
+      "value": true,
+      "description": "Catches NS_ERROR_FAILURE in ext-tabs-base topNonPBWindow getter when no non-private browser window remains and returns expected null."
+    }
+  }
+}

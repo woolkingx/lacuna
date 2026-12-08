@@ -1,0 +1,11 @@
+{
+  "description": "Toolkit FxAccounts callers null-URI and disabled-state safety guard",
+  "category": "toolkit",
+  "directory": "142-toolkit",
+  "preferences": {
+    "patch.toolkit.fxa_callers.guard.enabled": {
+      "value": true,
+      "description": "Guards SpecialMessageActions and FirefoxRelay against null/disabled FxAccountsConfig URIs while allowing full opt-in when FxAccounts is re-enabled."
+    }
+  }
+}

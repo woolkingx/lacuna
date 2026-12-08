@@ -4,7 +4,7 @@ directory: build
 module: staticpreflist
 status: patch_created
 patch_file: 103-staticpreflist.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T15:00:00+08:00
 ---
 
 # 103-build-staticpreflist
@@ -28,6 +28,11 @@ last_updated: 2026-12-03T04:06:42+08:00
 - **Status / UNKNOWN:** Per handbook `patch_created = exists and applied`, changed to `audit_pending`; existing group/YAML/consumer integration must be coordinated without claiming the current build is broken. Parent preserved the `f78d` original body, and the original record had no `patch_created`/`security_audit` dates so none were added; only that section and `status`/`last_updated` were appended without modifying source/artifacts/prefs/polarity, building, or running runtime tests. Actual generated headers, C++ integration, and defense outcomes remain unaccepted.
 
 ## Changelog
+
+### 2026-12-08 - Added Rust RelaxedAtomicBool entries for Remote Settings
+
+- Extended `modules/libpref/init/StaticPrefList.yaml` (`103-staticpreflist.patch`) with `patch.services.settings.enabled` and `patch.services.settings.attachments.enabled` (`type: RelaxedAtomicBool`, `value: true`, `mirror: always`, `rust: true`) so `toolkit/library/rust/shared/lib.rs` (`GkRust_Init()`) can bridge live thread-safe pref gates to `remote_settings` without touching `Cargo.toml` or `Cargo.lock`, and updated header comment from `prefs-template.js` to `00-lacuna.js`.
+- Pre-edit patch backed up in `.trash/three-point-rs-20261208/`.
 
 ### 2026-12-03 - Status converged to patch_created (ESR 153 port and apply-check confirmed)
 

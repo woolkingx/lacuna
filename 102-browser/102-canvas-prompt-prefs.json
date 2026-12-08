@@ -1,0 +1,11 @@
+{
+  "description": "Canvas permission prompt bundle guard for non-tabbrowser windows",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "patch.browser.canvas_prompt.guard.enabled": {
+      "value": true,
+      "description": "Prevents CanvasPermissionPromptHelper TypeError in non-tabbrowser windows lacking gNavigatorBundle, gBrowserBundle, or PopupNotifications while keeping normal tab prompts intact."
+    }
+  }
+}

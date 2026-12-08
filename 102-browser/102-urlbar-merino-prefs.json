@@ -9,6 +9,7 @@
     "browser.urlbar.merino.weather.hourlyEndpointURL": "",
     "browser.search.serpEventTelemetryCategorization.enabled": false,
     "browser.urlbar.quicksuggest.online.enabled": false,
+    "browser.urlbar.quicksuggest.rustEnabled": false,
     "browser.urlbar.mdn.featureGate": false,
     "browser.urlbar.yelp.featureGate": false,
     "browser.urlbar.yelpRealtime.featureGate": false,

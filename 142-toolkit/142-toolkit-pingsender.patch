@@ -11,10 +11,10 @@ index 2f420f77361..3551c6613d1 100644
  /ssltunnel
  /xpcshell
 diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
-index 5936f8a8d9b..8ad5c8f0a5e 100644
+index 5936f8a8d9b..94f1d24a75b 100644
 --- a/browser/installer/package-manifest.in
 +++ b/browser/installer/package-manifest.in
-@@ -414,10 +414,6 @@ bin/libfreebl_64int_3.so
+@@ -414,10 +417,6 @@ bin/libfreebl_64int_3.so
  @BINPATH@/crashhelper@BIN_SUFFIX@
  #endif
  
@@ -38,7 +38,7 @@ index b81c7ef59be..4155c526431 100755
    Push "mozwer.dll"
    Push "${FileMainEXE}"
 diff --git a/python/mozbuild/mozbuild/artifacts.py b/python/mozbuild/mozbuild/artifacts.py
-index 995d7e0951e..5cc82e0f8e3 100644
+index 716084fb365..e6a00f3494b 100644
 --- a/python/mozbuild/mozbuild/artifacts.py
 +++ b/python/mozbuild/mozbuild/artifacts.py
 @@ -631,7 +631,6 @@ class LinuxArtifactJob(ArtifactJob):

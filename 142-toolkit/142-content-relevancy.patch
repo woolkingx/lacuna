@@ -1,0 +1,145 @@
+diff --git a/toolkit/components/contentrelevancy/ContentRelevancyManager.sys.mjs b/toolkit/components/contentrelevancy/ContentRelevancyManager.sys.mjs
+index c65f3943b1c..48e5c125917 100644
+--- a/toolkit/components/contentrelevancy/ContentRelevancyManager.sys.mjs
++++ b/toolkit/components/contentrelevancy/ContentRelevancyManager.sys.mjs
+@@ -92,15 +92,15 @@ class RelevancyManager {
+ 
+     lazy.log.info("Initializing the manager");
+ 
+-    this.#storeManager = new RustRelevancyStoreManager(
+-      this.#storePath,
+-      rustRelevancyStore
+-    );
++    // LACUNA PATCH: Defer RustRelevancyStoreManager & SharedRemoteSettingsService initialization
++    // until both native contentRelevancy and Remote Settings are enabled.
++    this.#rustRelevancyStore = rustRelevancyStore;
+     if (this.shouldEnable) {
+       this.#enable();
+     }
+ 
+     Services.prefs.addObserver(PREF_LOG_ENABLED, this);
++    Services.prefs.addObserver("patch.services.settings.enabled", this);
+     this._nimbusUpdateCallback = this.#onNimbusUpdate.bind(this);
+     // This will handle both Nimbus updates and pref changes.
+     lazy.NimbusFeatures.contentRelevancy.onUpdate(this._nimbusUpdateCallback);
+@@ -115,11 +115,13 @@ class RelevancyManager {
+       // If we're not in the above corner case, then register a shutdown blocker to uninitialize.
+       // Interrupt sooner prior to the `profile-before-change` phase to allow
+       // all the in-progress IOs to exit.
++      this.#shutdownBlocker = () => this.uninit();
+       lazy.AsyncShutdown.profileChangeTeardown.addBlocker(
+         "ContentRelevancyManager: Interrupt IO operations on relevancy store",
+-        () => this.uninit()
++        this.#shutdownBlocker
+       );
+     }
++    // END LACUNA PATCH
+   }
+ 
+   uninit() {
+@@ -129,12 +131,18 @@ class RelevancyManager {
+ 
+     lazy.log.info("Uninitializing the manager");
+ 
++    if (this.#shutdownBlocker) {
++      lazy.AsyncShutdown.profileChangeTeardown.removeBlocker(
++        this.#shutdownBlocker
++      );
++      this.#shutdownBlocker = null;
++    }
+     lazy.NimbusFeatures.contentRelevancy.offUpdate(this._nimbusUpdateCallback);
+     Services.prefs.removeObserver(PREF_LOG_ENABLED, this);
++    Services.prefs.removeObserver("patch.services.settings.enabled", this);
+     this.interrupt();
+     this.#disable();
+-    this.#storeManager.shutdown();
+-    this.#storeManager = null;
++    this.#rustRelevancyStore = undefined;
+ 
+     this.#initialized = false;
+     this.#interestVector = null;
+@@ -144,6 +152,11 @@ class RelevancyManager {
+    * Determine whether the feature should be enabled based on prefs and Nimbus.
+    */
+   get shouldEnable() {
++    // LACUNA PATCH: Link ContentRelevancy activation with Remote Settings protection
++    if (Services.prefs.getBoolPref("patch.services.settings.enabled", true)) {
++      return false;
++    }
++    // END LACUNA PATCH
+     return (
+       lazy.NimbusFeatures.contentRelevancy.getVariable(
+         NIMBUS_VARIABLE_ENABLED
+@@ -155,7 +168,7 @@ class RelevancyManager {
+    * Whether or not the manager is initialized and enabled.
+    */
+   get enabled() {
+-    return this.initialized && this.#storeManager.enabled;
++    return Boolean(this.initialized && this.#storeManager?.enabled);
+   }
+ 
+   #startUpTimer() {
+@@ -195,6 +208,12 @@ class RelevancyManager {
+   }
+ 
+   #enable() {
++    // LACUNA PATCH: Lazily create RustRelevancyStoreManager only when actually enabled
++    this.#storeManager ??= new RustRelevancyStoreManager(
++      this.#storePath,
++      this.#rustRelevancyStore
++    );
++    // END LACUNA PATCH
+     this.#storeManager.enable();
+     this.#startUpTimer();
+   }
+@@ -206,7 +225,9 @@ class RelevancyManager {
+    */
+   #disable() {
+     lazy.timerManager.unregisterTimer(TIMER_ID);
+-    this.#storeManager.disable();
++    this.#storeManager?.disable();
++    this.#storeManager?.shutdown();
++    this.#storeManager = null;
+   }
+ 
+   #toggleFeature() {
+@@ -243,6 +264,11 @@ class RelevancyManager {
+    *   options.minUrlsForTest {number} A minimal URL count used only for testing.
+    */
+   async #doClassification(options = {}) {
++    // LACUNA PATCH: Skip classification when disabled
++    if (!this.enabled) {
++      return;
++    }
++    // END LACUNA PATCH
+     if (this.isInProgress) {
+       lazy.log.info(
+         "Another classification is in progress, aborting interest classification"
+@@ -321,7 +347,7 @@ class RelevancyManager {
+    * Interrupt all the IO operations on the relevancy store.
+    */
+   interrupt() {
+-    if (this.#storeManager.enabled) {
++    if (this.#storeManager?.enabled) {
+       try {
+         lazy.log.debug(
+           "Interrupting all the IO operations on the relevancy store"
+@@ -479,11 +505,18 @@ class RelevancyManager {
+         if (data === PREF_LOG_ENABLED) {
+           // Call setupLogging again so that the logger will be re-created with the updated pref
+           setupLogging();
++        } else if (data === "patch.services.settings.enabled") {
++          this.#toggleFeature();
+         }
+         break;
+     }
+   }
+ 
++  // LACUNA PATCH: Lazy store backing fields for reversible toggle
++  #shutdownBlocker = null;
++  #rustRelevancyStore;
++  // END LACUNA PATCH
++
+   // The `RustRelevancyStoreManager`
+   #storeManager;
+ 

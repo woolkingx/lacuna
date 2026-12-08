@@ -2,9 +2,9 @@
 number: 103
 directory: build
 module: preferences
-status: patch_created
-patch_file: 103-preferences.patch
-last_updated: 2026-12-03T03:09:07+08:00
+status: superseded
+patch_file: none
+last_updated: 2026-12-07T22:05:00+08:00
 patch_created: 2026-03-18
 ---
 
@@ -12,11 +12,16 @@ patch_created: 2026-03-18
 
 ## Conclusion
 
-- Patch: 103-preferences.patch
+- Patch: none (`103-preferences.patch` retired to `.trash/m2-retired-prefs-template-20261207/` and superseded by `103-default-prefs-packaging.patch` + `102-lacuna-prefs-migration.patch`)
 - Prefs: none
-- Auto-copies `prefs-template.js` to new profiles as `prefs.js` on first launch. Inserts logic in `Preferences::ReadSavedPrefs()` to detect missing prefs.js, then copies from `<exe_dir>/prefs-template.js`.
+- Historically auto-copied `prefs-template.js` (`user_pref`) into new profiles as `prefs.js` on first launch; replaced by Firefox native Default-branch loading (`browser/defaults/preferences/00-lacuna.js`) so binary upgrades deliver updated protections automatically.
 
 ## Changelog
+
+### 2026-12-07 - Superseded by 00-lacuna.js Default-branch layering (Plan M2)
+
+- Reversed `103-preferences.patch` from `modules/libpref/Preferences.cpp` and moved the retired patch and `100-custom/prefs-template.js` into `.trash/m2-retired-prefs-template-20261207/`.
+- Transitioned runtime preference delivery to `103-default-prefs-packaging.patch` (`browser/moz.build` + `package-manifest.in` staging `00-lacuna.js`) and `102-lacuna-prefs-migration.patch` (`profile-do-change` cleanup for existing `l0-l2` `prefs.js`).
 
 ### 2026-12-03 - Closed as patch_created (confirmed ESR 153 apply-check pass and prefs-template regenerated)
 

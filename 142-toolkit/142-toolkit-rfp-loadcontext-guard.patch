@@ -1,0 +1,33 @@
+diff --git a/toolkit/components/resistfingerprinting/RFPHelper.sys.mjs b/toolkit/components/resistfingerprinting/RFPHelper.sys.mjs
+index f82d7309e12..c6e8be6745d 100644
+--- a/toolkit/components/resistfingerprinting/RFPHelper.sys.mjs
++++ b/toolkit/components/resistfingerprinting/RFPHelper.sys.mjs
+@@ -208,7 +208,27 @@ class _RFPHelper {
+       return;
+     }
+ 
+-    let loadContext = notificationCallbacks.getInterface(Ci.nsILoadContext);
++    // LACUNA PATCH: Guard non-content notificationCallbacks lacking nsILoadContext (returns expected null)
++    let loadContext;
++    if (
++      Services.prefs.getBoolPref(
++        "patch.toolkit.rfp_loadcontext_guard.enabled",
++        true
++      )
++    ) {
++      try {
++        loadContext = notificationCallbacks.getInterface(Ci.nsILoadContext);
++      } catch (e) {
++        if (e.result === Cr.NS_NOINTERFACE) {
++          loadContext = null;
++        } else {
++          throw e;
++        }
++      }
++    } else {
++      loadContext = notificationCallbacks.getInterface(Ci.nsILoadContext);
++    }
++    // END LACUNA PATCH
+     if (!loadContext || !loadContext.isContent) {
+       return;
+     }

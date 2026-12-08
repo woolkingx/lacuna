@@ -27,7 +27,6 @@
       "value": true,
       "description": "Disables URL bar network suggestions, Merino, and Firefox Suggest data collection."
     },
-    "browser.newtabpage.activity-stream.discoverystream.enabled": false,
     "browser.region.network.url": "",
     "browser.region.update.enabled": false,
     "geo.provider.network.url": "",
@@ -57,13 +56,6 @@
     "browser.urlbar.recentsearches.enabled": false,
     "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons": false,
     "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features": false,
-    "browser.newtabpage.activity-stream.showSponsored": false,
-    "browser.newtabpage.activity-stream.showSponsoredTopSites": false,
-    "browser.newtabpage.activity-stream.unifiedAds.tiles.enabled": false,
-    "browser.newtabpage.activity-stream.unifiedAds.spocs.enabled": false,
-    "browser.newtabpage.activity-stream.showWeather": false,
-    "browser.newtabpage.activity-stream.feeds.section.topstories": false,
-    "browser.newtabpage.activity-stream.unifiedAds.endpoint": "",
     "browser.discovery.enabled": false,
     "browser.uitour.enabled": false,
     "browser.shell.checkDefaultBrowser": false,
@@ -87,8 +79,6 @@
     "extensions.htmlaboutaddons.local_model_management": false,
     "places.semanticHistory.featureGate": false,
     "places.semanticHistory.smartwindow.featureGate": false,
-    "pdfjs.enableGuessAltText": false,
-    "pdfjs.enableAltTextModelDownload": false,
     "patch.browser.genai-hardening.enabled": {
       "value": true,
       "description": "Blocks browser AI initialization, AI tools, and AI-owned metadata requests."
@@ -105,10 +95,8 @@
     "browser.urlbar.suggest.quicksuggest.nonsponsored": false,
     "browser.urlbar.suggest.quicksuggest.sponsored": false,
     "browser.urlbar.quicksuggest.dataCollection.enabled": false,
-    "browser.newtabpage.activity-stream.discoverystream.merino-provider.ohttp.enabled": false,
     "browser.translations.automaticallyPopup": false,
     "browser.safebrowsing.update.enabled": false,
-    "browser.newtabpage.ping.enabled": false,
     "browser.search.update": false,
     "browser.search.suggest.enabled": false,
     "browser.search.suggest.enabled.private": false,
@@ -168,6 +156,8 @@
     "browser.tabs.groups.smart.searchTopicEnabled": false,
     "browser.search.visualSearch.featureGate": false,
     "browser.crashReports.onDemand": false,
-    "browser.crashReports.cleanupCheck.enabled": false
+    "browser.crashReports.cleanupCheck.enabled": false,
+    "browser.contextual-services.contextId.rust-component.enabled": false,
+    "browser.contextual-services.contextId.rotation-in-days": 0
   }
 }

@@ -1,0 +1,11 @@
+{
+  "description": "Refresh bundled distribution extensions when appBuildID changes within the same ESR version",
+  "category": "extensions",
+  "directory": "112-extensions",
+  "preferences": {
+    "patch.extensions.distro_upgrade.enabled": {
+      "value": true,
+      "description": "Checks distribution/extensions/*.xpi for newer versions on same-ESR build ID upgrades without re-installing user-removed addons."
+    }
+  }
+}

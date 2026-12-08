@@ -3,7 +3,7 @@ number: 200
 directory: ui
 module: extensions
 status: prefs_only
-last_updated: 2026-12-03T20:41:00+08:00
+last_updated: 2026-12-08T20:05:00+08:00
 ---
 
 # 200-ui-extensions
@@ -12,11 +12,22 @@ last_updated: 2026-12-03T20:41:00+08:00
 
 - Patch: none
 - Prefs: 200-ui-extensions-prefs.json
-- Installs bundled containTAB under the canonical private ID `containtab@woolkingx.local` so Lacuna policy installs, local builds, and browser storage use the same extension identity.
-- Force-installs privacy extensions via Enterprise Policy (`distribution/policies.json`). AMO-backed extensions still download from AMO on first launch when configured with `install_url`; bundled extensions live under `200-ui/distribution/extensions/`.
+- Installs bundled `containTAB` (`0.3.1`) under the canonical private ID `containtab@woolkingx.local` (paired with `uBlock0@raymondhill.net`) via `distribution/extensions/*.xpi`, pinned to the toolbar by default via `"default_area": "navbar"` in `distribution/policies.json` so Lacuna policy installs, local builds, and browser storage use the same extension identity.
+- Bundles offline extensions (`containTAB 0.3.1` and `uBlock Origin 1.70.0`) under `200-ui/distribution/extensions/` and configures them in `distribution/policies.json` with `"installation_mode": "allowed"` and `"default_area": "navbar"` (toolbar-pinned by default, zero AMO requests).
 - Prefs set `extensions.autoDisableScopes = 0` and `extensions.enabledScopes = 15` to ensure policy extensions activate. Prefs also keep WebExtension storage and UUID on uninstall for same-ID reinstall recovery.
 
 ## Changelog
+
+### 2026-12-08 - Upgrade bundled containTAB to 0.3.1 and pin bundled extensions to navbar
+
+- Updated `200-ui/distribution/extensions/containtab@woolkingx.local.xpi` from `0.3.0` to `0.3.1` (`320102` bytes; `0.3.0` backed up in `.trash/containtab-0.3.1-20261208/`).
+- Added `"default_area": "navbar"` to `containtab@woolkingx.local` and `uBlock0@raymondhill.net` in `200-ui/distribution/policies.json` so both extensions appear pinned on `nav-bar` by default instead of inside the unified extensions menu.
+
+### 2026-12-07 - Switch policies.json ExtensionSettings from normal_installed to allowed (Plan M3 / Review C2)
+
+- Changed `containtab@woolkingx.local` and `uBlock0@raymondhill.net` in `200-ui/distribution/policies.json` from `"installation_mode": "normal_installed"` to `"allowed"`, retaining `"updates_disabled": true` and `"private_browsing": true` on `containtab@woolkingx.local`.
+- Prevents policy locks against user uninstallation in `about:addons` and eliminates the `Policies.sys.mjs` fallback to `installAddonFromRepository` (AMO) when no `install_url` is configured.
+- Original file backed up in `.trash/m3-ui-policies-20261207/`.
 
 ### 2026-12-03 - Aligned ESR 153 deployment scripts and closed as prefs_only
 

@@ -1,5 +1,5 @@
 diff --git a/browser/branding/official/configure.sh b/browser/branding/official/configure.sh
-index 92ef14e03f..4e4599390e 100644
+index 92ef14e03f4..4e4599390eb 100644
 --- a/browser/branding/official/configure.sh
 +++ b/browser/branding/official/configure.sh
 @@ -2,4 +2,6 @@
@@ -10,9 +10,8 @@ index 92ef14e03f..4e4599390e 100644
 +MOZ_APP_DISPLAYNAME=Lacuna
 +MOZ_APP_BASENAME=Lacuna
 +MOZ_APP_REMOTINGNAME=lacuna
-
 diff --git a/browser/branding/official/locales/en-US/brand.ftl b/browser/branding/official/locales/en-US/brand.ftl
-index 8496cb22ff..5a8ab9b254 100644
+index 8496cb22ffb..5a8ab9b2541 100644
 --- a/browser/branding/official/locales/en-US/brand.ftl
 +++ b/browser/branding/official/locales/en-US/brand.ftl
 @@ -16,12 +16,12 @@
@@ -35,9 +34,8 @@ index 8496cb22ff..5a8ab9b254 100644
 +-brand-product-name = Lacuna
 +-vendor-short-name = Lacuna
 +trademarkInfo = { "" }
-
 diff --git a/browser/branding/official/locales/en-US/brand.properties b/browser/branding/official/locales/en-US/brand.properties
-index e199526902..b2ed6b2639 100644
+index e1995269024..b2ed6b26392 100644
 --- a/browser/branding/official/locales/en-US/brand.properties
 +++ b/browser/branding/official/locales/en-US/brand.properties
 @@ -2,6 +2,6 @@
@@ -50,12 +48,11 @@ index e199526902..b2ed6b2639 100644
 +brandShorterName=Lacuna
 +brandShortName=Lacuna
 +brandFullName=Lacuna
-
 diff --git a/config/create_rc.py b/config/create_rc.py
-index ea290637ba..bded09dd2a 100644
+index a3cabd5064f..fe728cc9aec 100644
 --- a/config/create_rc.py
 +++ b/config/create_rc.py
-@@ -181,7 +181,7 @@ def last_winversion_segment(buildid, app_version_display):
+@@ -182,7 +182,7 @@ def last_winversion_segment(buildid, app_version_display):
              hours_from_milestone_date = min(
                  int(time_delta.total_seconds() / 3600), MAX_VALUE
              )

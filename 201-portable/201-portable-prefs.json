@@ -1,7 +1,11 @@
 {
-  "description": "Privacy preferences for portable",
+  "description": "Privacy and path-portability preferences for portable mode",
   "category": "portable",
   "directory": "201-portable",
   "preferences": {
+    "patch.portable.cache_tilde.enabled": {
+      "value": true,
+      "description": "Contracts GreBinD-anchored extension JSON/cache paths and file/jar URIs (webext.sc.lz4, addonStartup.json.lz4, extensions.json) to portable ~/ prefixes and expands ~/ dynamically on load."
+    }
   }
 }

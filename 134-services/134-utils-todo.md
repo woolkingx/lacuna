@@ -4,9 +4,9 @@ directory: services
 module: utils
 status: patch_created
 patch_file: 134-utils.patch
-last_updated: 2026-12-03T02:39:53+08:00
+last_updated: 2026-12-08T15:00:00+08:00
 patch_created: 2026-01-18
-patch_updated: 2026-12-03
+patch_updated: 2026-12-08
 ---
 
 # 134-services-utils
@@ -15,9 +15,16 @@ patch_updated: 2026-12-03
 
 - Patch: 134-utils.patch
 - Prefs: via `patch.services.settings.enabled` in 134-services-prefs.json
-- Core RemoteSettings interception. `SERVER_URL` returns `"https://%.invalid"` when disabled (immediate DNS failure). `LOAD_DUMPS` returns true unconditionally. `SearchUtils.ENGINES_URLS` prod URLs blocked. Three files: Utils.sys.mjs, SearchUtils.sys.mjs. Previously named 134-services-settings-utils.
+- Core RemoteSettings interception across `Utils.sys.mjs`, `RemoteSettingsClient.sys.mjs`, and `RustSharedRemoteSettingsService.sys.mjs`: rejects external `Utils.fetch()` requests cleanly (`TypeError`) when `Utils.shouldSkipRemoteActivity` (`patch.services.settings.enabled`) is active, short-circuits `maybeSync()`, leaves upstream `SERVER_URL` intact on Default branch (removing `"https://%.invalid"`), keeps `LOAD_DUMPS = true`, and observes `patch.services.settings.enabled` for seamless `true -> false` runtime opt-out without wiping cache on `false -> true`.
 
 ## Changelog
+
+### 2026-12-08 - Removed https://%.invalid crutch and standardized JS Transform gates
+
+- Retired `"https://%.invalid"` override from `Utils.SERVER_URL` and `RustSharedRemoteSettingsService.#makeServer()` (paired with Rust Transform gates in `141-third_party/141-remote-settings.patch`).
+- Added external URL rejection inside `Utils.fetch()` (normalizing string, `URL`, and `Request` inputs before checking `resource:`/`chrome:`) and early-return in `RemoteSettingsClient.prototype.maybeSync()` under `Utils.shouldSkipRemoteActivity`.
+- Added `"patch.services.settings.enabled"` pref observer in `RustSharedRemoteSettingsService` calling `updateServer()` only on `true -> false` transitions when `#config.server === null`.
+- Pre-edit `134-utils.patch` backed up in `.trash/three-point-rs-20261208/`.
 
 ### 2026-12-03 - Added RustSharedRemoteSettingsService guards and closed as patch_created
 

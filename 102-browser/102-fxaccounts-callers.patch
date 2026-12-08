@@ -1,0 +1,617 @@
+diff --git a/browser/base/content/browser-sync.js b/browser/base/content/browser-sync.js
+index 68c39b371ae..cbf397dae22 100644
+--- a/browser/base/content/browser-sync.js
++++ b/browser/base/content/browser-sync.js
+@@ -482,6 +482,25 @@ var gSync = {
+   // Track whether send tab exposure events have been recorded for current context menu session
+   _sendTabExposureRecorded: new Set(),
+ 
++  // LACUNA PATCH: Conjunctive guard (guard.enabled && (fxaDisabled || !url))
++  _isFxACallerGuarded(url) {
++    const guardEnabled = Services.prefs.getBoolPref(
++      "patch.browser.fxaccounts.guard.enabled",
++      true
++    );
++    if (!guardEnabled) {
++      return false;
++    }
++    const fxaDisabled =
++      Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++      !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false);
++    if (fxaDisabled) {
++      return true;
++    }
++    return arguments.length > 0 && !url;
++  },
++  // END LACUNA PATCH
++
+   get log() {
+     if (!this._log) {
+       const { Log } = ChromeUtils.importESModule(
+@@ -1680,10 +1699,13 @@ var gSync = {
+   },
+ 
+   async openSignInAgainPage(entryPoint) {
+-    if (!(await FxAccounts.canConnectAccount())) {
++    if (!(await FxAccounts.canConnectAccount()) || this._isFxACallerGuarded()) {
+       return;
+     }
+     const url = await FxAccounts.config.promiseConnectAccountURI(entryPoint);
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     switchToTabHavingURI(url, true, {
+       replaceQueryString: true,
+       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+@@ -1691,7 +1713,13 @@ var gSync = {
+   },
+ 
+   async openDevicesManagementPage(entryPoint) {
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
+     let url = await FxAccounts.config.promiseManageDevicesURI(entryPoint);
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     switchToTabHavingURI(url, true, {
+       replaceQueryString: true,
+       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+@@ -1699,7 +1727,13 @@ var gSync = {
+   },
+ 
+   async openConnectAnotherDevice(entryPoint) {
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
+     const url = await FxAccounts.config.promiseConnectDeviceURI(entryPoint);
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     openTrustedLinkIn(url, "tab");
+   },
+ 
+@@ -1766,13 +1800,16 @@ var gSync = {
+   },
+ 
+   async openFxAEmailFirstPage(entryPoint, extraParams = {}) {
+-    if (!(await FxAccounts.canConnectAccount())) {
++    if (!(await FxAccounts.canConnectAccount()) || this._isFxACallerGuarded()) {
+       return;
+     }
+     const url = await FxAccounts.config.promiseConnectAccountURI(
+       entryPoint,
+       extraParams
+     );
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     switchToTabHavingURI(url, true, { replaceQueryString: true });
+   },
+ 
+@@ -1785,7 +1822,13 @@ var gSync = {
+   },
+ 
+   async openFxAManagePage(entryPoint) {
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
+     const url = await FxAccounts.config.promiseManageURI(entryPoint);
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     switchToTabHavingURI(url, true, { replaceQueryString: true });
+   },
+ 
+@@ -2228,9 +2271,15 @@ var gSync = {
+     connectPhoneMenuItem.addEventListener(
+       "command",
+       async () => {
++        if (this._isFxACallerGuarded()) {
++          return;
++        }
+         const uri = await FxAccounts.config.promisePairingURI({
+           entrypoint: entryPoint,
+         });
++        if (this._isFxACallerGuarded(uri)) {
++          return;
++        }
+         switchToTabHavingURI(uri, true, {});
+       },
+       true
+@@ -2731,13 +2780,16 @@ var gSync = {
+       } else {
+         // User doesn't have keys (third-party auth) - go to FxA to create password
+         // This will request SCOPE_APP_SYNC so FxA knows to generate sync keys
+-        if (!(await FxAccounts.canConnectAccount())) {
++        if (!(await FxAccounts.canConnectAccount()) || this._isFxACallerGuarded()) {
+           return;
+         }
+         const url = await FxAccounts.config.promiseSetPasswordURI(
+           entryPoint,
+           extraParams
+         );
++        if (this._isFxACallerGuarded(url)) {
++          return;
++        }
+         switchToTabHavingURI(url, true, { replaceQueryString: true });
+       }
+     } catch (err) {
+@@ -2748,11 +2800,17 @@ var gSync = {
+   },
+ 
+   async signInToSync(sourceElement) {
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
+     const entryPoint =
+       this._getEntryPointForElement(sourceElement) === "fxa_app_menu"
+         ? "send-tab-app-menu"
+         : "send-tab-account-menu";
+     var url = await FxAccounts.config.promiseConnectAccountURI(entryPoint, {});
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     switchToTabHavingURI(url, true, {});
+   },
+ 
+@@ -2761,6 +2819,9 @@ var gSync = {
+   },
+ 
+   async openPairDevice(sourceElement) {
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
+     const entryPoint =
+       this._getEntryPointForElement(sourceElement) === "fxa_app_menu"
+         ? "send-tab-app-menu"
+@@ -2768,6 +2829,9 @@ var gSync = {
+     const url = await FxAccounts.config.promisePairingURI({
+       entrypoint: entryPoint,
+     });
++    if (this._isFxACallerGuarded(url)) {
++      return;
++    }
+     switchToTabHavingURI(url, true, {});
+   },
+ 
+diff --git a/browser/components/AccountsGlue.sys.mjs b/browser/components/AccountsGlue.sys.mjs
+index 8ff63ea9fbb..4c819d86782 100644
+--- a/browser/components/AccountsGlue.sys.mjs
++++ b/browser/components/AccountsGlue.sys.mjs
+@@ -414,6 +414,19 @@ export const AccountsGlue = {
+       let url = await lazy.FxAccounts.config.promiseManageDevicesURI(
+         "device-connected-notification"
+       );
++      // LACUNA PATCH: Guard disabled state or null URI
++      if (
++        Services.prefs.getBoolPref(
++          "patch.browser.fxaccounts.guard.enabled",
++          true
++        ) &&
++        (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++          !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++          !url)
++      ) {
++        return;
++      }
++      // END LACUNA PATCH
+       let win = lazy.BrowserWindowTracker.getTopWindow({ private: false });
+       if (!win) {
+         this._openURLInNewWindow(url, false);
+diff --git a/browser/components/aboutlogins/AboutLoginsParent.sys.mjs b/browser/components/aboutlogins/AboutLoginsParent.sys.mjs
+index a13aaf305af..38f99b70c6c 100644
+--- a/browser/components/aboutlogins/AboutLoginsParent.sys.mjs
++++ b/browser/components/aboutlogins/AboutLoginsParent.sys.mjs
+@@ -844,8 +844,17 @@ class AboutLoginsInternal {
+     // by other more Sync-specific pages.
+     const loggedIn = state.status != lazy.UIState.STATUS_NOT_CONFIGURED;
+     const passwordSyncEnabled = state.syncEnabled && lazy.PASSWORD_SYNC_ENABLED;
++    // LACUNA PATCH: Guard disabled state when querying FxA manage URI
+     const accountURL =
+-      await lazy.FxAccounts.config.promiseManageURI("password-manager");
++      Services.prefs.getBoolPref(
++        "patch.browser.fxaccounts.guard.enabled",
++        true
++      ) &&
++      (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++        !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false))
++        ? null
++        : await lazy.FxAccounts.config.promiseManageURI("password-manager");
++    // END LACUNA PATCH
+ 
+     return {
+       loggedIn,
+diff --git a/browser/components/aboutlogins/content/components/fxaccounts-button.mjs b/browser/components/aboutlogins/content/components/fxaccounts-button.mjs
+index 0217e8a621f..04c2d92dc2d 100644
+--- a/browser/components/aboutlogins/content/components/fxaccounts-button.mjs
++++ b/browser/components/aboutlogins/content/components/fxaccounts-button.mjs
+@@ -41,7 +41,13 @@ export default class FxAccountsButton extends HTMLElement {
+     this._loggedOutView.hidden = !!this._loggedIn;
+     this._loggedInView.hidden = !this._loggedIn;
+     this._emailText.textContent = this._email;
+-    this._manageAccountLink.setAttribute("href", this._accountURL);
++    // LACUNA PATCH: Remove href cleanly when accountURL is null/empty
++    if (this._accountURL) {
++      this._manageAccountLink.setAttribute("href", this._accountURL);
++    } else {
++      this._manageAccountLink.removeAttribute("href");
++    }
++    // END LACUNA PATCH
+     if (this._avatarURL) {
+       this._avatarButton.style.setProperty(
+         "--avatar-url",
+diff --git a/browser/components/aboutwelcome/actors/AboutWelcomeParent.sys.mjs b/browser/components/aboutwelcome/actors/AboutWelcomeParent.sys.mjs
+index c56d43db704..3cc711ac260 100644
+--- a/browser/components/aboutwelcome/actors/AboutWelcomeParent.sys.mjs
++++ b/browser/components/aboutwelcome/actors/AboutWelcomeParent.sys.mjs
+@@ -254,6 +254,21 @@ export class AboutWelcomeParent extends JSWindowActorParent {
+       case "AWPage:SPECIAL_ACTION":
+         return lazy.SpecialMessageActions.handleAction(data, browser);
+       case "AWPage:FXA_METRICS_FLOW_URI":
++        // LACUNA PATCH: Guard FxAccounts metrics flow URI when disabled
++        if (
++          Services.prefs.getBoolPref(
++            "patch.browser.fxaccounts.guard.enabled",
++            true
++          ) &&
++          (Services.prefs.getBoolPref(
++            "patch.services.fxaccounts.enabled",
++            true
++          ) ||
++            !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false))
++        ) {
++          return null;
++        }
++        // END LACUNA PATCH
+         return lazy.FxAccounts.config.promiseMetricsFlowURI("aboutwelcome");
+       case "AWPage:TELEMETRY_EVENT":
+         lazy.Telemetry.sendTelemetry(data);
+diff --git a/browser/components/firefoxview/firefox-view-tabs-setup-manager.sys.mjs b/browser/components/firefoxview/firefox-view-tabs-setup-manager.sys.mjs
+index 77cfd529a1d..29e942ad2f0 100644
+--- a/browser/components/firefoxview/firefox-view-tabs-setup-manager.sys.mjs
++++ b/browser/components/firefoxview/firefox-view-tabs-setup-manager.sys.mjs
+@@ -584,6 +584,19 @@ export const TabsSetupFlowManager = new (class {
+       await lazy.fxAccounts.constructor.config.promiseConnectAccountURI(
+         "fx-view"
+       );
++    // LACUNA PATCH: Guard disabled state or null URI before marking tab opened
++    if (
++      Services.prefs.getBoolPref(
++        "patch.browser.fxaccounts.guard.enabled",
++        true
++      ) &&
++      (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++        !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++        !url)
++    ) {
++      return;
++    }
++    // END LACUNA PATCH
+     this.didFxaTabOpen = true;
+     openTabInWindow(window, url, true);
+   }
+@@ -592,6 +605,19 @@ export const TabsSetupFlowManager = new (class {
+     const url = await lazy.fxAccounts.constructor.config.promisePairingURI({
+       entrypoint: "fx-view",
+     });
++    // LACUNA PATCH: Guard disabled state or null URI before marking tab opened
++    if (
++      Services.prefs.getBoolPref(
++        "patch.browser.fxaccounts.guard.enabled",
++        true
++      ) &&
++      (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++        !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++        !url)
++    ) {
++      return;
++    }
++    // END LACUNA PATCH
+     this.didFxaTabOpen = true;
+     openTabInWindow(window, url, true);
+   }
+diff --git a/browser/components/firefoxview/opentabs.mjs b/browser/components/firefoxview/opentabs.mjs
+index 9c91e289a7e..8377cb285e6 100644
+--- a/browser/components/firefoxview/opentabs.mjs
++++ b/browser/components/firefoxview/opentabs.mjs
+@@ -878,6 +878,19 @@ class OpenTabsContextMenu extends MozLitElement {
+       const url = await lazy.FxAccounts.config.promisePairingURI({
+         entrypoint: "send-tab-firefox-view-three-dots",
+       });
++      // LACUNA PATCH: Guard disabled state or null pairing URI
++      if (
++        Services.prefs.getBoolPref(
++          "patch.browser.fxaccounts.guard.enabled",
++          true
++        ) &&
++        (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++          !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++          !url)
++      ) {
++        return;
++      }
++      // END LACUNA PATCH
+ 
+       this.ownerViewPage.getWindow().switchToTabHavingURI(url, true, {});
+     })();
+diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/components/preferences/config/account-sync.mjs
+index f1e681fa46b..863704b688a 100644
+--- a/browser/components/preferences/config/account-sync.mjs
++++ b/browser/components/preferences/config/account-sync.mjs
+@@ -32,6 +32,25 @@ const lazy = XPCOMUtils.declareLazy({
+     "resource:///modules/profiles/SelectableProfileService.sys.mjs",
+ });
+ 
++// LACUNA PATCH: Conjunctive guard (guard.enabled && (fxaDisabled || !url))
++function isFxACallerGuarded(url) {
++  const guardEnabled = Services.prefs.getBoolPref(
++    "patch.browser.fxaccounts.guard.enabled",
++    true
++  );
++  if (!guardEnabled) {
++    return false;
++  }
++  const fxaDisabled =
++    Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++    !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false);
++  if (fxaDisabled) {
++    return true;
++  }
++  return arguments.length > 0 && !url;
++}
++// END LACUNA PATCH
++
+ Preferences.addAll([
+   // sync
+   { id: "services.sync.engine.bookmarks", type: "bool" },
+@@ -207,9 +226,15 @@ export var SyncHelpers = new (class SyncHelpers {
+         if (!(await window.FxAccounts.canConnectAccount())) {
+           return;
+         }
++        if (isFxACallerGuarded()) {
++          return;
++        }
+         const url = await window.FxAccounts.config.promiseConnectAccountURI(
+           this.getEntryPoint()
+         );
++        if (isFxACallerGuarded(url)) {
++          return;
++        }
+         this.replaceTabWithUrl(url);
+       }
+     } catch (err) {
+@@ -223,9 +248,15 @@ export var SyncHelpers = new (class SyncHelpers {
+     if (!(await window.FxAccounts.canConnectAccount())) {
+       return;
+     }
++    if (isFxACallerGuarded()) {
++      return;
++    }
+     const url = await window.FxAccounts.config.promiseConnectAccountURI(
+       this.getEntryPoint()
+     );
++    if (isFxACallerGuarded(url)) {
++      return;
++    }
+     this.replaceTabWithUrl(url);
+   }
+ 
+@@ -238,8 +269,14 @@ export var SyncHelpers = new (class SyncHelpers {
+    *        different entrypoints to accounts
+    */
+   async reSignIn(entrypoint) {
++    if (isFxACallerGuarded()) {
++      return;
++    }
+     const url =
+       await window.FxAccounts.config.promiseConnectAccountURI(entrypoint);
++    if (isFxACallerGuarded(url)) {
++      return;
++    }
+     this.replaceTabWithUrl(url);
+   }
+ 
+@@ -382,9 +419,15 @@ Preferences.addSetting(
+     // The "manage account" link embeds the uid, so we need to update this
+     // if the account state changes.
+     async getControlConfig() {
++      if (isFxACallerGuarded()) {
++        return { controlAttrs: { "?href": false } };
++      }
+       let href = await window.FxAccounts.config.promiseManageURI(
+         SyncHelpers.getEntryPoint()
+       );
++      if (isFxACallerGuarded(href)) {
++        return { controlAttrs: { "?href": false } };
++      }
+       return {
+         controlAttrs: {
+           href: href ?? "https://accounts.firefox.com/settings",
+@@ -656,9 +699,15 @@ Preferences.addSetting({
+     return config;
+   },
+   setup(emitChange) {
++    if (isFxACallerGuarded()) {
++      return;
++    }
+     window.FxAccounts.config
+       .promiseConnectDeviceURI(SyncHelpers.getEntryPoint())
+       .then(connectURI => {
++        if (isFxACallerGuarded(connectURI)) {
++          return;
++        }
+         SyncHelpers.connectAnotherDeviceHref = connectURI;
+         emitChange();
+       });
+diff --git a/browser/components/preferences/main.js b/browser/components/preferences/main.js
+index b3ffca79af8..014dcf3879c 100644
+--- a/browser/components/preferences/main.js
++++ b/browser/components/preferences/main.js
+@@ -922,6 +922,19 @@ var gMainPane = {
+     }
+     let url =
+       await FxAccounts.config.promiseConnectAccountURI("dev-edition-setup");
++    // LACUNA PATCH: Guard disabled state or null URI before opening FxA tab
++    if (
++      Services.prefs.getBoolPref(
++        "patch.browser.fxaccounts.guard.enabled",
++        true
++      ) &&
++      (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++        !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++        !url)
++    ) {
++      return;
++    }
++    // END LACUNA PATCH
+     let accountsTab = win.gBrowser.addWebTab(url);
+     win.gBrowser.selectedTab = accountsTab;
+   },
+diff --git a/browser/components/preferences/sync.js b/browser/components/preferences/sync.js
+index acef50b2a38..82f685c342b 100644
+--- a/browser/components/preferences/sync.js
++++ b/browser/components/preferences/sync.js
+@@ -78,6 +78,25 @@ var gSyncPane = {
+     xps.ensureLoaded();
+   },
+ 
++  // LACUNA PATCH: Conjunctive guard (guard.enabled && (fxaDisabled || !url))
++  _isFxACallerGuarded(url) {
++    const guardEnabled = Services.prefs.getBoolPref(
++      "patch.browser.fxaccounts.guard.enabled",
++      true
++    );
++    if (!guardEnabled) {
++      return false;
++    }
++    const fxaDisabled =
++      Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++      !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false);
++    if (fxaDisabled) {
++      return true;
++    }
++    return arguments.length > 0 && !url;
++  },
++  // END LACUNA PATCH
++
+   _showLoadPage() {
+     let maybeAcct = false;
+     let username = Services.prefs.getCharPref("services.sync.username", "");
+@@ -106,13 +125,20 @@ var gSyncPane = {
+       Weave.Svc.Obs.remove(UIState.ON_UPDATE, this.updateWeavePrefs, this);
+     });
+ 
+-    FxAccounts.config
+-      .promiseConnectDeviceURI(SyncHelpers.getEntryPoint())
+-      .then(connectURI => {
+-        document
+-          .getElementById("connect-another-device")
+-          .setAttribute("href", connectURI);
+-      });
++    // LACUNA PATCH: Skip FxAccounts connect-device URI call when guarded/disabled
++    if (!this._isFxACallerGuarded()) {
++      FxAccounts.config
++        .promiseConnectDeviceURI(SyncHelpers.getEntryPoint())
++        .then(connectURI => {
++          if (this._isFxACallerGuarded(connectURI)) {
++            return;
++          }
++          document
++            .getElementById("connect-another-device")
++            .setAttribute("href", connectURI);
++        });
++    }
++    // END LACUNA PATCH
+ 
+     // Links for mobile devices.
+     for (let platform of ["android", "ios"]) {
+@@ -373,13 +399,20 @@ var gSyncPane = {
+     }
+     // The "manage account" link embeds the uid, so we need to update this
+     // if the account state changes.
+-    FxAccounts.config
+-      .promiseManageURI(SyncHelpers.getEntryPoint())
+-      .then(accountsManageURI => {
+-        document
+-          .getElementById("verifiedManage")
+-          .setAttribute("href", accountsManageURI);
+-      });
++    // LACUNA PATCH: Skip manage URI lookup when guarded/disabled
++    if (!this._isFxACallerGuarded()) {
++      FxAccounts.config
++        .promiseManageURI(SyncHelpers.getEntryPoint())
++        .then(accountsManageURI => {
++          if (this._isFxACallerGuarded(accountsManageURI)) {
++            return;
++          }
++          document
++            .getElementById("verifiedManage")
++            .setAttribute("href", accountsManageURI);
++        });
++    }
++    // END LACUNA PATCH
+     // and the actual sync state.
+     let eltSyncStatus = document.getElementById("syncStatusContainer");
+     eltSyncStatus.hidden = !syncReady;
+@@ -421,15 +454,22 @@ var gSyncPane = {
+ 
+   openChangeProfileImage(event) {
+     if (this.clickOrSpaceOrEnterPressed(event)) {
+-      FxAccounts.config
+-        .promiseChangeAvatarURI(SyncHelpers.getEntryPoint())
+-        .then(url => {
+-          this.openContentInBrowser(url, {
+-            replaceQueryString: true,
+-            triggeringPrincipal:
+-              Services.scriptSecurityManager.getSystemPrincipal(),
++      // LACUNA PATCH: Guard change-avatar URI lookup when disabled/null
++      if (!this._isFxACallerGuarded()) {
++        FxAccounts.config
++          .promiseChangeAvatarURI(SyncHelpers.getEntryPoint())
++          .then(url => {
++            if (this._isFxACallerGuarded(url)) {
++              return;
++            }
++            this.openContentInBrowser(url, {
++              replaceQueryString: true,
++              triggeringPrincipal:
++                Services.scriptSecurityManager.getSystemPrincipal(),
++            });
+           });
+-        });
++      }
++      // END LACUNA PATCH
+       // Prevent page from scrolling on the space key.
+       event.preventDefault();
+     }
+diff --git a/browser/components/uitour/UITour.sys.mjs b/browser/components/uitour/UITour.sys.mjs
+index eb4ca412864..3344e3d32d8 100644
+--- a/browser/components/uitour/UITour.sys.mjs
++++ b/browser/components/uitour/UITour.sys.mjs
+@@ -523,6 +523,25 @@ export var UITour = {
+         lazy.FxAccounts.config
+           .promiseConnectDeviceURI(data.entrypoint || "uitour")
+           .then(uri => {
++            // LACUNA PATCH: Guard disabled state or null URI before new URL(uri)
++            if (
++              Services.prefs.getBoolPref(
++                "patch.browser.fxaccounts.guard.enabled",
++                true
++              ) &&
++              (Services.prefs.getBoolPref(
++                "patch.services.fxaccounts.enabled",
++                true
++              ) ||
++                !Services.prefs.getBoolPref(
++                  "identity.fxaccounts.enabled",
++                  false
++                ) ||
++                !uri)
++            ) {
++              return;
++            }
++            // END LACUNA PATCH
+             const url = new URL(uri);
+             // Call our helper to validate extraURLParams and populate URLSearchParams
+             if (!this._populateURLParams(url, data.extraURLParams)) {

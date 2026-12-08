@@ -3,7 +3,7 @@ number: 102
 directory: browser
 module: urlbar
 status: prefs_only
-last_updated: 2026-12-03T20:22:00+08:00
+last_updated: 2026-12-08T12:20:00+08:00
 security_audit: 2026-01-03
 ---
 
@@ -44,6 +44,11 @@ The Conclusion above is the current decision. The `audit_pending` descriptions b
 - **Weather correction:** 153 has independent `report`/`hourly` endpoint capabilities, but the existence of an endpoint does not prove activation. Desktop `firefox.js:469` sets `weather.featureGate=false`; `UrlbarPrefs`'s `true` factory fallback is not the desktop default. `SuggestFeature.update` still requires the QuickSuggest master and other Weather enablement, while project `all`/`sponsored` etc. are `false`; no Weather bypass was proven. Original default-off qualification is preserved, without claiming every Merino call is constrained by the generic endpoint.
 - **Shared RS controls checked:** `134-services/134-remotesettings-prefs.json` and template already set `services.settings.server=https://%.invalid` and must not be overlooked when changing status. However, 153 `services/settings/Utils.sys.mjs:52-90` ignores non-allowlisted overrides for `RELEASE_OR_BETA`, barring testing/devtools exceptions. Observed `milestone=153.4.0` and `init.configure` macro derivation indicate normal release paths are inferred not to adopt this invalid override (not judged solely by branding/official or update-channel). `Utils`/`Attachments` currently match HEAD; `Utils` lacks the `patch.services.settings.enabled` guard, and related dependencies from the original `134-services/134-utils.patch` are unimplemented; distribution policy also lacks `DisableRemoteSettingsAndAcceptSecurityConsequences`. No new global disable decision is made on behalf of the owner.
 - **Conclusion / UNKNOWN:** Fixed team and parent changed `no_patch_needed` → `audit_pending` after checking shared controls: original all-network completion evidence is not closed and requires integration/acceptance by the existing RS control owner rather than inventing new URLbar patch scope. Only that day's note and `status`/`last_updated` were appended, preserving the original body and `security_audit`; no source/patch/pref/policy edits, builds, or runtime tests were performed. Actual package macros, environment exceptions, profiles, caches/dumps, and network traffic remain unknown, and conditional source capabilities are not written as already downloaded or transmitted.
+
+### 2026-12-08 - Disabled `quicksuggest.rustEnabled` cleanly via native pref
+
+- Added `"browser.urlbar.quicksuggest.rustEnabled": false` to `102-urlbar-merino-prefs.json` (previously left `true` by upstream `firefox.js:569`).
+- Preserved `no_patch_needed` scope for URLbar: `SuggestBackendRust` already honors native `quicksuggest.rustEnabled` and `Utils.shouldSkipRemoteActivity` (`patch.services.settings.enabled`).
 
 ### 2026-12-03 - ESR 153.8 new Urlbar Suggestions prefs todo
 

@@ -1,0 +1,24 @@
+diff --git a/browser/modules/CanvasPermissionPromptHelper.sys.mjs b/browser/modules/CanvasPermissionPromptHelper.sys.mjs
+index 0bbbb3d25bf..c11df4e2718 100644
+--- a/browser/modules/CanvasPermissionPromptHelper.sys.mjs
++++ b/browser/modules/CanvasPermissionPromptHelper.sys.mjs
+@@ -32,7 +32,18 @@ export let CanvasPermissionPromptHelper = {
+       return;
+     }
+ 
+-    let { gNavigatorBundle, gBrowserBundle } = window;
++    let { gNavigatorBundle, gBrowserBundle, PopupNotifications } = window;
++    // LACUNA PATCH: Guard non-tabbrowser windows lacking prompt bundles or PopupNotifications
++    if (
++      Services.prefs.getBoolPref(
++        "patch.browser.canvas_prompt.guard.enabled",
++        true
++      ) &&
++      (!gNavigatorBundle || !gBrowserBundle || !PopupNotifications)
++    ) {
++      return;
++    }
++    // END LACUNA PATCH
+     let message = gNavigatorBundle.getFormattedString(
+       "canvas.siteprompt2",
+       ["<>"],

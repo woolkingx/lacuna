@@ -1,0 +1,590 @@
+diff --git a/third_party/application-services/components/remote_settings/src/client.rs b/third_party/application-services/components/remote_settings/src/client.rs
+index b951d45c0af..e849efc7b7c 100644
+--- a/third_party/application-services/components/remote_settings/src/client.rs
++++ b/third_party/application-services/components/remote_settings/src/client.rs
+@@ -79,7 +79,7 @@ struct RemoteSettingsClientInner<C> {
+ }
+ 
+ struct RemoteSettingsClientConfig {
+-    server_url: BaseUrl,
++    server_url: Option<BaseUrl>,
+     bucket_name: String,
+     context: Option<RemoteSettingsContext>,
+ }
+@@ -299,6 +299,11 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+     /// If records are not present in storage this will normally return None.  Use `sync_if_empty =
+     /// true` to change this behavior and perform a network request in this case.
+     pub fn get_records(&self, sync_if_empty: bool) -> Result<Option<Vec<RemoteSettingsRecord>>> {
++        // LACUNA PATCH: Module-level shutdown returns None immediately before touching SQLite or dumps
++        if crate::is_rs_disabled() {
++            return Ok(None);
++        }
++        // END LACUNA PATCH
+         let mut inner = self.lock_inner()?;
+         let collection_url = inner.api_client.collection_url();
+ 
+@@ -349,6 +354,11 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+ 
+     /// Returns the last modified timestamp for the collection.
+     pub fn get_last_modified_timestamp(&self) -> Result<Option<u64>> {
++        // LACUNA PATCH: Module-level shutdown avoids SQLite open
++        if crate::is_rs_disabled() {
++            return Ok(None);
++        }
++        // END LACUNA PATCH
+         let mut inner = self.lock_inner()?;
+         let collection_url = inner.api_client.collection_url();
+         inner.storage.get_last_modified_timestamp(&collection_url)
+@@ -377,6 +387,13 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+     }
+ 
+     pub fn sync(&self) -> Result<()> {
++        // LACUNA PATCH: Early return cleanly when Remote Settings is disabled (avoids relevancy expect()-panic & telemetry noise)
++        if crate::is_rs_disabled() {
++            return Err(Error::DisabledError(
++                "Remote Settings client sync disabled".into(),
++            ));
++        }
++        // END LACUNA PATCH
+         // First attempt
+         self.perform_sync_operation()?;
+         // Verify that inserted data has valid signature
+@@ -400,11 +417,21 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+     }
+ 
+     pub fn run_maintenance(&self) -> Result<()> {
++        // LACUNA PATCH: Module-level shutdown avoids SQLite open
++        if crate::is_rs_disabled() {
++            return Ok(());
++        }
++        // END LACUNA PATCH
+         let mut inner = self.lock_inner()?;
+         inner.storage.run_maintenance()
+     }
+ 
+     pub fn reset_storage(&self) -> Result<()> {
++        // LACUNA PATCH: Module-level shutdown avoids SQLite open
++        if crate::is_rs_disabled() {
++            return Ok(());
++        }
++        // END LACUNA PATCH
+         trace!("{0}: reset local storage.", self.collection_name);
+         let mut inner = self.lock_inner()?;
+         let collection_url = inner.api_client.collection_url();
+@@ -511,6 +538,11 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+     /// Downloads an attachment from [attachment_location]. NOTE: there are no guarantees about a
+     /// maximum size, so use care when fetching potentially large attachments.
+     pub fn get_attachment(&self, record: &RemoteSettingsRecord) -> Result<Vec<u8>> {
++        // LACUNA PATCH: Module-level shutdown skips SQLite and packaged attachments immediately
++        if crate::is_rs_disabled() {
++            return Err(Error::DisabledError("Remote Settings disabled".into()));
++        }
++        // END LACUNA PATCH
+         let metadata = record
+             .attachment
+             .as_ref()
+@@ -545,6 +577,13 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+         }
+ 
+         // Try to download the attachment because neither the storage nor the local data had it
++        // LACUNA PATCH: Function-level child switch (parent || child) blocks network attachment fetch
++        if crate::is_attachments_disabled() {
++            return Err(Error::DisabledError(
++                "Remote Settings attachment download disabled".into(),
++            ));
++        }
++        // END LACUNA PATCH
+         let attachment = inner.api_client.fetch_attachment(&metadata.location)?;
+ 
+         // Verify downloaded data
+@@ -569,7 +608,7 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+ 
+     pub fn update_config(
+         &self,
+-        server_url: BaseUrl,
++        server_url: Option<BaseUrl>,
+         bucket_name: String,
+         context: Option<RemoteSettingsContext>,
+     ) {
+@@ -584,7 +623,7 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+ 
+ impl RemoteSettingsClient<ViaductApiClient> {
+     pub fn new(
+-        server_url: BaseUrl,
++        server_url: Option<BaseUrl>,
+         bucket_name: String,
+         collection_name: String,
+         context: Option<RemoteSettingsContext>,
+@@ -600,7 +639,7 @@ impl RemoteSettingsClient<ViaductApiClient> {
+ #[cfg_attr(test, mockall::automock)]
+ pub trait ApiClient {
+     /// Create a new instance of the client
+-    fn create(server_url: BaseUrl, bucket_name: String, collection_name: &str) -> Self;
++    fn create(server_url: Option<BaseUrl>, bucket_name: String, collection_name: &str) -> Self;
+ 
+     /// Get the Bucket URL for this client.
+     ///
+@@ -626,14 +665,22 @@ pub trait ApiClient {
+ 
+ /// Client for Remote settings API requests
+ pub struct ViaductApiClient {
+-    endpoints: RemoteSettingsEndpoints,
++    // LACUNA PATCH: Option<RemoteSettingsEndpoints> prevents silent Prod fallback when URL is unset/invalid
++    endpoints: Option<RemoteSettingsEndpoints>,
++    fallback_collection_url: String,
++    // END LACUNA PATCH
+     remote_state: RemoteState,
+ }
+ 
+ impl ViaductApiClient {
+-    fn new(base_url: BaseUrl, bucket_name: &str, collection_name: &str) -> Self {
++    fn new(base_url: Option<BaseUrl>, bucket_name: &str, collection_name: &str) -> Self {
+         Self {
+-            endpoints: RemoteSettingsEndpoints::new(&base_url, bucket_name, collection_name),
++            endpoints: base_url
++                .as_ref()
++                .map(|url| RemoteSettingsEndpoints::new(url, bucket_name, collection_name)),
++            fallback_collection_url: format!(
++                "invalid://unconfigured/buckets/{bucket_name}/collections/{collection_name}"
++            ),
+             remote_state: RemoteState::default(),
+         }
+     }
+@@ -659,16 +706,26 @@ impl ViaductApiClient {
+ }
+ 
+ impl ApiClient for ViaductApiClient {
+-    fn create(server_url: BaseUrl, bucket_name: String, collection_name: &str) -> Self {
++    fn create(server_url: Option<BaseUrl>, bucket_name: String, collection_name: &str) -> Self {
+         Self::new(server_url, &bucket_name, collection_name)
+     }
+ 
+     fn collection_url(&self) -> String {
+-        self.endpoints.collection_url.to_string()
++        match &self.endpoints {
++            Some(endpoints) => endpoints.collection_url.to_string(),
++            None => self.fallback_collection_url.clone(),
++        }
+     }
+ 
+     fn fetch_changeset(&mut self, timestamp: Option<u64>) -> Result<ChangesetResponse> {
+-        let mut url = self.endpoints.changeset_url.clone();
++        let mut url = self
++            .endpoints
++            .as_ref()
++            .ok_or_else(|| {
++                Error::ConfigError("Invalid or unconfigured Remote Settings server URL".into())
++            })?
++            .changeset_url
++            .clone();
+         // 0 is used as an arbitrary value for `_expected` because the current implementation does
+         // not leverage push timestamps or polling from the monitor/changes endpoint. More
+         // details:
+@@ -696,8 +753,18 @@ impl ApiClient for ViaductApiClient {
+         let attachments_base_url = match &self.remote_state.attachments_base_url {
+             Some(attachments_base_url) => attachments_base_url.to_owned(),
+             None => {
++                let root_url = self
++                    .endpoints
++                    .as_ref()
++                    .ok_or_else(|| {
++                        Error::ConfigError(
++                            "Invalid or unconfigured Remote Settings server URL".into(),
++                        )
++                    })?
++                    .root_url
++                    .clone();
+                 let server_info = self
+-                    .make_request(self.endpoints.root_url.clone())?
++                    .make_request(root_url)?
+                     .json::<ServerInfo>()?;
+                 let attachments_base_url = match server_info.capabilities.attachments {
+                     Some(capability) => Url::parse(&capability.base_url)?,
+@@ -713,8 +780,10 @@ impl ApiClient for ViaductApiClient {
+     }
+ 
+     fn is_prod_server(&self) -> Result<bool> {
+-        Ok(self
+-            .endpoints
++        let Some(endpoints) = &self.endpoints else {
++            return Ok(false);
++        };
++        Ok(endpoints
+             .root_url
+             .as_str()
+             .starts_with(RemoteSettingsServer::Prod.get_url()?.as_str()))
+diff --git a/third_party/application-services/components/remote_settings/src/config.rs b/third_party/application-services/components/remote_settings/src/config.rs
+index 57493a8f512..d952bbb2fb4 100644
+--- a/third_party/application-services/components/remote_settings/src/config.rs
++++ b/third_party/application-services/components/remote_settings/src/config.rs
+@@ -61,19 +61,18 @@ impl RemoteSettingsServer {
+         }
+     }
+ 
+-    /// get_url() that never fails
+-    ///
+-    /// If the URL is invalid, we'll log a warning and fall back to the production URL
+-    pub fn get_base_url_with_prod_fallback(&self) -> BaseUrl {
++    // LACUNA PATCH: Remove silent Prod fallback on malformed custom URLs
++    /// Try getting a BaseUrl without falling back to production on invalid URLs.
++    pub fn try_get_base_url(&self) -> Option<BaseUrl> {
+         match self.get_base_url() {
+-            Ok(url) => url,
+-            // The unwrap below will never fail, since prod is a hard-coded/valid URL.
++            Ok(url) => Some(url),
+             Err(_) => {
+                 warn!("Invalid Custom URL: {}", self.raw_url());
+-                BaseUrl::parse(Self::Prod.raw_url()).unwrap()
++                None
+             }
+         }
+     }
++    // END LACUNA PATCH
+ 
+     fn raw_url(&self) -> &str {
+         match self {
+diff --git a/third_party/application-services/components/remote_settings/src/error.rs b/third_party/application-services/components/remote_settings/src/error.rs
+index 3da9bcc6047..03d90a20ea2 100644
+--- a/third_party/application-services/components/remote_settings/src/error.rs
++++ b/third_party/application-services/components/remote_settings/src/error.rs
+@@ -51,6 +51,10 @@ pub enum Error {
+     AttachmentsUnsupportedError,
+     #[error("Error configuring client: {0}")]
+     ConfigError(String),
++    // LACUNA PATCH: Disabled state is intentional and must not report unexpected errors
++    #[error("Remote settings disabled by Lacuna: {0}")]
++    DisabledError(String),
++    // END LACUNA PATCH
+     #[error("Database error: {0}")]
+     DatabaseError(#[from] rusqlite::Error),
+     #[error("Database closed")]
+@@ -97,6 +101,12 @@ impl GetErrorHandling for Error {
+                 ErrorHandling::convert(RemoteSettingsError::Backoff { seconds: *seconds })
+                     .report_error("suggest-backoff")
+             }
++            // LACUNA PATCH: Log Info only when intentionally disabled (never error-report)
++            Self::DisabledError(msg) => ErrorHandling::convert(RemoteSettingsError::Other {
++                reason: msg.clone(),
++            })
++            .log_info(),
++            // END LACUNA PATCH
+             _ => ErrorHandling::convert(RemoteSettingsError::Other {
+                 reason: self.to_string(),
+             })
+diff --git a/third_party/application-services/components/remote_settings/src/lib.rs b/third_party/application-services/components/remote_settings/src/lib.rs
+index 9c5f80b194a..f98caec8cc4 100644
+--- a/third_party/application-services/components/remote_settings/src/lib.rs
++++ b/third_party/application-services/components/remote_settings/src/lib.rs
+@@ -2,7 +2,13 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+-use std::{collections::HashMap, sync::Arc};
++use std::{
++    collections::HashMap,
++    sync::{
++        atomic::{AtomicUsize, Ordering},
++        Arc,
++    },
++};
+ 
+ use error_support::{convert_log_report_error, handle_error};
+ 
+@@ -30,6 +36,78 @@ use error::Error;
+ use storage::Storage;
+ use telemetry::RemoteSettingsTelemetryWrapper;
+ 
++// LACUNA PATCH: Runtime gate callbacks bridged from Gecko StaticPrefs in GkRust_Init
++type BoolCallback = extern "C" fn() -> bool;
++
++static LACUNA_RS_DISABLED_FN: AtomicUsize = AtomicUsize::new(0);
++static LACUNA_RS_ATTACHMENTS_DISABLED_FN: AtomicUsize = AtomicUsize::new(0);
++
++#[no_mangle]
++pub extern "C" fn lacuna_remote_settings_set_disabled_fn(f: BoolCallback) {
++    LACUNA_RS_DISABLED_FN.store(f as usize, Ordering::Release);
++}
++
++#[no_mangle]
++pub extern "C" fn lacuna_remote_settings_set_attachments_disabled_fn(f: BoolCallback) {
++    LACUNA_RS_ATTACHMENTS_DISABLED_FN.store(f as usize, Ordering::Release);
++}
++
++#[inline]
++pub(crate) fn is_rs_disabled() -> bool {
++    #[cfg(test)]
++    if let Some(val) = TEST_RS_DISABLED_OVERRIDE.with(|c| c.get()) {
++        return val;
++    }
++    let addr = LACUNA_RS_DISABLED_FN.load(Ordering::Acquire);
++    if addr == 0 {
++        return false;
++    }
++    // SAFETY: Set only from valid extern "C" fn() -> bool pointers via lacuna_remote_settings_set_disabled_fn.
++    let f: BoolCallback = unsafe { std::mem::transmute(addr) };
++    f()
++}
++
++#[inline]
++pub(crate) fn is_attachments_disabled() -> bool {
++    #[cfg(test)]
++    if let Some(val) = TEST_ATT_DISABLED_OVERRIDE.with(|c| c.get()) {
++        return val;
++    }
++    let addr = LACUNA_RS_ATTACHMENTS_DISABLED_FN.load(Ordering::Acquire);
++    if addr == 0 {
++        return false;
++    }
++    // SAFETY: Set only from valid extern "C" fn() -> bool pointers via lacuna_remote_settings_set_attachments_disabled_fn.
++    let f: BoolCallback = unsafe { std::mem::transmute(addr) };
++    f()
++}
++
++#[cfg(test)]
++thread_local! {
++    static TEST_RS_DISABLED_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
++    static TEST_ATT_DISABLED_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
++}
++
++#[cfg(test)]
++pub(crate) fn with_lacuna_gates_for_test<T>(
++    rs_disabled: bool,
++    attachments_disabled: bool,
++    f: impl FnOnce() -> T,
++) -> T {
++    struct ResetGuard(Option<bool>, Option<bool>);
++    impl Drop for ResetGuard {
++        fn drop(&mut self) {
++            TEST_RS_DISABLED_OVERRIDE.with(|c| c.set(self.0));
++            TEST_ATT_DISABLED_OVERRIDE.with(|c| c.set(self.1));
++        }
++    }
++    let prev_rs = TEST_RS_DISABLED_OVERRIDE.with(|c| c.replace(Some(rs_disabled)));
++    let prev_att = TEST_ATT_DISABLED_OVERRIDE.with(|c| c.replace(Some(attachments_disabled)));
++    let _guard = ResetGuard(prev_rs, prev_att);
++    f()
++}
++// END LACUNA PATCH
++
+ uniffi::setup_scaffolding!("remote_settings");
+ 
+ /// Application-level Remote Settings manager.
+@@ -90,7 +168,12 @@ impl RemoteSettingsService {
+     }
+ 
+     pub fn client_url(&self) -> String {
+-        self.internal.client_url().to_string()
++        // LACUNA PATCH: Handle Option<Url> cleanly when server URL is invalid/unset
++        self.internal
++            .client_url()
++            .map(|u| u.to_string())
++            .unwrap_or_default()
++        // END LACUNA PATCH
+     }
+ }
+ 
+@@ -207,7 +290,9 @@ impl RemoteSettingsClient {
+     /// Create a new client.  This is not exposed to foreign code, consumers need to call
+     /// [RemoteSettingsService::make_client]
+     fn new(
+-        base_url: BaseUrl,
++        // LACUNA PATCH: Preserve Option<BaseUrl> instead of silent Prod fallback
++        base_url: Option<BaseUrl>,
++        // END LACUNA PATCH
+         bucket_name: String,
+         collection_name: String,
+         #[allow(unused)] context: Option<RemoteSettingsContext>,
+diff --git a/third_party/application-services/components/remote_settings/src/service.rs b/third_party/application-services/components/remote_settings/src/service.rs
+index b7cc30d3939..0c13ebe76d6 100644
+--- a/third_party/application-services/components/remote_settings/src/service.rs
++++ b/third_party/application-services/components/remote_settings/src/service.rs
+@@ -27,7 +27,9 @@ pub struct RemoteSettingsService {
+ 
+ struct RemoteSettingsServiceInner {
+     storage_dir: Utf8PathBuf,
+-    base_url: BaseUrl,
++    // LACUNA PATCH: Option<BaseUrl> eliminates silent Prod fallback on invalid URLs
++    base_url: Option<BaseUrl>,
++    // END LACUNA PATCH
+     bucket_name: String,
+     app_context: Option<RemoteSettingsContext>,
+     remote_state: RemoteState,
+@@ -46,10 +48,12 @@ impl RemoteSettingsService {
+     /// This is typically done early in the application-startup process
+     pub fn new(storage_dir: String, config: RemoteSettingsConfig) -> Self {
+         let storage_dir = storage_dir.into();
++        // LACUNA PATCH: Preserve None instead of silently falling back to Prod on invalid custom URLs
+         let base_url = config
+             .server
+             .unwrap_or(RemoteSettingsServer::Prod)
+-            .get_base_url_with_prod_fallback();
++            .try_get_base_url();
++        // END LACUNA PATCH
+         let bucket_name = config.bucket_name.unwrap_or_else(|| String::from("main"));
+ 
+         Self {
+@@ -91,6 +95,11 @@ impl RemoteSettingsService {
+ 
+     /// Sync collections for all active clients
+     pub fn sync(&self) -> Result<Vec<String>> {
++        // LACUNA PATCH: Early return at service sync entry when RS protection is active
++        if crate::is_rs_disabled() {
++            return Ok(vec![]);
++        }
++        // END LACUNA PATCH
+         // Make sure we only sync each collection once, even if there are multiple clients
+         let mut synced_collections = HashSet::new();
+ 
+@@ -151,10 +160,14 @@ impl RemoteSettingsService {
+     /// This will cause all current and future clients to use new config and will delete any stored
+     /// records causing the clients to return new results from the new config.
+     pub fn update_config(&self, config: RemoteSettingsConfig) -> Result<()> {
+-        let base_url = config
+-            .server
+-            .unwrap_or(RemoteSettingsServer::Prod)
+-            .get_base_url()?;
++        // LACUNA PATCH: Avoid URL parse error when disabled while still retaining valid/Prod configs for runtime restore
++        let server = config.server.unwrap_or(RemoteSettingsServer::Prod);
++        let base_url = if crate::is_rs_disabled() {
++            server.try_get_base_url()
++        } else {
++            Some(server.get_base_url()?)
++        };
++        // END LACUNA PATCH
+         let bucket_name = config.bucket_name.unwrap_or_else(|| String::from("main"));
+         let mut inner = self.inner.lock();
+         for client in inner.active_clients() {
+@@ -170,10 +183,9 @@ impl RemoteSettingsService {
+         Ok(())
+     }
+ 
+-    pub fn client_url(&self) -> Url {
++    pub fn client_url(&self) -> Option<Url> {
+         let inner = self.inner.lock();
+-        let base_url = inner.base_url.clone();
+-        base_url.url().clone()
++        inner.base_url.as_ref().map(|u| u.url().clone())
+     }
+ }
+ 
+@@ -195,7 +207,16 @@ impl RemoteSettingsServiceInner {
+     }
+ 
+     fn fetch_changes(&mut self) -> Result<Changes> {
+-        let mut url = self.base_url.clone();
++        // LACUNA PATCH: Never poll monitor/changes when disabled or server URL is unset
++        if crate::is_rs_disabled() {
++            return Err(Error::DisabledError(
++                "Remote Settings service sync disabled".into(),
++            ));
++        }
++        let mut url = self.base_url.clone().ok_or_else(|| {
++            Error::ConfigError("Invalid or unconfigured Remote Settings server URL".into())
++        })?;
++        // END LACUNA PATCH
+         url.path_segments_mut()
+             .push("buckets")
+             .push("monitor")
+@@ -658,4 +679,102 @@ mod test {
+ 
+         Ok(())
+     }
++
++    #[test]
++    fn test_lacuna_gate_blocks_network_and_preserves_reversibility() -> Result<()> {
++        viaduct_dev::init_backend_dev();
++        let (service, _) = make_service(&mockito::server_url());
++        let client = service.make_client("regions".into());
++
++        // Under disabled RS module switch (patch.services.settings.enabled = true):
++        // - Module-level shutdown: sync() -> [], get_records/get_last_modified -> None (no SQLite/packaged dumps)
++        // - client.sync() & get_attachment() -> Err(DisabledError) cleanly (no expect()-panic)
++        // - update_config with malformed URL while disabled does not throw UrlParsingError
++        crate::with_lacuna_gates_for_test(true, false, || -> Result<()> {
++            assert_eq!(service.sync()?, Vec::<String>::new());
++            let client_sync_err = client.internal.sync().unwrap_err();
++            assert!(matches!(client_sync_err, Error::DisabledError(_)));
++
++            assert!(client.internal.get_records(true)?.is_none());
++            assert!(client.internal.get_last_modified_timestamp()?.is_none());
++            client.internal.run_maintenance()?;
++            client.internal.reset_storage()?;
++            let att_err = client
++                .internal
++                .get_attachment(&RemoteSettingsRecord {
++                    id: "rec-0".into(),
++                    last_modified: 1,
++                    deleted: false,
++                    attachment: None,
++                    fields: serde_json::Map::new(),
++                })
++                .unwrap_err();
++            assert!(matches!(att_err, Error::DisabledError(_)));
++
++            service.update_config(RemoteSettingsConfig {
++                server: Some(RemoteSettingsServer::Custom {
++                    url: "https://%.invalid".into(),
++                }),
++                ..Default::default()
++            })?;
++            assert!(service.client_url().is_none());
++            Ok(())
++        })?;
++
++        // Invalid custom URL at construction must NOT fall back to Mozilla Prod
++        let bad_service = RemoteSettingsService::new(
++            ":memory:".into(),
++            RemoteSettingsConfig {
++                server: Some(RemoteSettingsServer::Custom {
++                    url: "https://%.invalid".into(),
++                }),
++                ..Default::default()
++            },
++        );
++        assert!(bad_service.client_url().is_none());
++        let bad_client = bad_service.make_client("regions".into());
++        assert!(bad_client.internal.get_records(false)?.is_none());
++
++        // Restoring enabled (false -> upstream active) resumes real mockito sync cleanly
++        crate::with_lacuna_gates_for_test(false, false, || -> Result<()> {
++            let _changes = mock_monitor_changes("regions", 300);
++            let _changeset = mock_changeset("regions", 300);
++            service.update_config(RemoteSettingsConfig {
++                server: Some(RemoteSettingsServer::Custom {
++                    url: mockito::server_url(),
++                }),
++                ..Default::default()
++            })?;
++            let synced = service.sync()?;
++            assert_eq!(synced, vec!["regions".to_string()]);
++            Ok(())
++        })
++    }
++
++    #[test]
++    fn test_lacuna_attachments_gate_independent_from_rs_gate() -> Result<()> {
++        viaduct_dev::init_backend_dev();
++        let (service, _) = make_service(&mockito::server_url());
++        let client = service.make_client("test-att".into());
++        let record = RemoteSettingsRecord {
++            id: "rec-1".into(),
++            last_modified: 1,
++            deleted: false,
++            attachment: Some(crate::Attachment {
++                filename: "f".into(),
++                mimetype: "application/octet-stream".into(),
++                location: "attachments/f".into(),
++                hash: "abc".into(),
++                size: 3,
++            }),
++            fields: serde_json::Map::new(),
++        };
++
++        // Even when RS sync is enabled (false), attachments gate (true) blocks network attachment fetch cleanly
++        crate::with_lacuna_gates_for_test(false, true, || {
++            let err = client.internal.get_attachment(&record).unwrap_err();
++            assert!(matches!(err, Error::DisabledError(_)));
++        });
++        Ok(())
++    }
+ }

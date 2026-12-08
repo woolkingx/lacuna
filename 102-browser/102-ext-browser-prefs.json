@@ -1,0 +1,11 @@
+{
+  "description": "WebExtension ext-browser non-tabbrowser window gBrowserInit guard",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "patch.browser.ext_browser.window_guard.enabled": {
+      "value": true,
+      "description": "Guards Window.getTabs(), getHighlightedTabs(), activeTab, getTabAtIndex(), and TabManager.getWrapper() when a window or tab lacks gBrowserInit/gBrowser."
+    }
+  }
+}

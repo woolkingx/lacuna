@@ -1,0 +1,66 @@
+diff --git a/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs b/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
+index f448b259154..286d7e9f938 100644
+--- a/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
++++ b/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
+@@ -3191,10 +3352,12 @@ export var XPIProvider = {
+    *        reload them later
+    * @param {string} [aAppChanged]
+    *        See checkForChanges
++   * @param {boolean} [aBuildIdChanged=false]
++   *        True if Services.appinfo.appBuildID changed since previous run
+    * @returns {boolean}
+    *        True if any new add-ons were installed
+    */
+-  installDistributionAddons(aManifests, aAppChanged) {
++  installDistributionAddons(aManifests, aAppChanged, aBuildIdChanged = false) {
+     let distroDirs = [];
+     try {
+       distroDirs.push(
+@@ -3248,12 +3411,20 @@ export var XPIProvider = {
+ 
+         /* If this is not an upgrade and we've already handled this extension
+          * just continue */
++        // LACUNA PATCH: Also check distribution addons on same-ESR buildId changes (l2 -> l3)
++        let distroUpgrade =
++          aBuildIdChanged &&
++          Services.prefs.getBoolPref(
++            "patch.extensions.distro_upgrade.enabled",
++            true
++          );
+         if (
+-          !aAppChanged &&
++          !(aAppChanged || distroUpgrade) &&
+           Services.prefs.prefHasUserValue(PREF_BRANCH_INSTALLED_ADDON + id)
+         ) {
+           continue;
+         }
++        // END LACUNA PATCH
+ 
+         try {
+           let loc = XPIStates.getLocation(KEY_APP_PROFILE);
+@@ -3342,6 +3513,12 @@ export var XPIProvider = {
+       updateReasons.push("appChanged");
+     }
+ 
++    // LACUNA PATCH: Capture buildIdChanged before XPIStates.scanForChanges overwrites PREF_EM_LAST_APP_BUILD_ID
++    const buildIdChanged =
++      Services.appinfo.appBuildID !=
++      Services.prefs.getCharPref(PREF_EM_LAST_APP_BUILD_ID, "");
++    // END LACUNA PATCH
++
+     let installChanged = XPIStates.scanForChanges(aAppChanged === false);
+     if (installChanged) {
+       updateReasons.push("directoryState");
+@@ -3369,7 +3546,11 @@ export var XPIProvider = {
+ 
+     // If the application has changed then check for new distribution add-ons
+     if (Services.prefs.getBoolPref(PREF_INSTALL_DISTRO_ADDONS, true)) {
+-      updated = this.installDistributionAddons(manifests, aAppChanged);
++      updated = this.installDistributionAddons(
++        manifests,
++        aAppChanged,
++        buildIdChanged
++      );
+       if (updated) {
+         updateReasons.push("installDistributionAddons");
+       }

@@ -1,0 +1,11 @@
+{
+  "description": "Browser UI/caller null-URI and disabled-state safety guard for FxAccountsConfig",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "patch.browser.fxaccounts.guard.enabled": {
+      "value": true,
+      "description": "Guards browser FxAccounts callers (preferences sync/account-sync/main, browser-sync, AboutWelcome, FirefoxView, UITour, AccountsGlue, AboutLogins) against null URIs and disabled FxA while allowing full opt-in when enabled."
+    }
+  }
+}

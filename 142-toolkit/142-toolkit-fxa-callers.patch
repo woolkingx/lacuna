@@ -1,0 +1,74 @@
+diff --git a/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs b/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs
+index 3089f50ed76..4c0d8557b72 100644
+--- a/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs
++++ b/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs
+@@ -450,6 +450,19 @@ export const SpecialMessageActions = {
+       data?.entrypoint || "activity-stream-firstrun",
+       data?.extraParams || {}
+     );
++    // LACUNA PATCH: Guard disabled state or null URI when caller guard enabled
++    if (
++      Services.prefs.getBoolPref(
++        "patch.toolkit.fxa_callers.guard.enabled",
++        true
++      ) &&
++      (Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++        !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++        !url)
++    ) {
++      return false;
++    }
++    // END LACUNA PATCH
+ 
+     let window = browser.documentGlobal;
+ 
+@@ -916,6 +929,22 @@ export const SpecialMessageActions = {
+           data && data.entrypoint,
+           (data && data.extraParams) || {}
+         );
++        // LACUNA PATCH: Guard disabled state or null URI when caller guard enabled
++        if (
++          Services.prefs.getBoolPref(
++            "patch.toolkit.fxa_callers.guard.enabled",
++            true
++          ) &&
++          (Services.prefs.getBoolPref(
++            "patch.services.fxaccounts.enabled",
++            true
++          ) ||
++            !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++            !url)
++        ) {
++          break;
++        }
++        // END LACUNA PATCH
+         // Use location provided; if not specified, replace the current tab.
+         window.openLinkIn(url, data.where || "current", {
+           private: false,
+diff --git a/toolkit/components/satchel/integrations/FirefoxRelay.sys.mjs b/toolkit/components/satchel/integrations/FirefoxRelay.sys.mjs
+index 105bb6eb091..222e8809a3f 100644
+--- a/toolkit/components/satchel/integrations/FirefoxRelay.sys.mjs
++++ b/toolkit/components/satchel/integrations/FirefoxRelay.sys.mjs
+@@ -872,6 +872,22 @@ class RelayOffered {
+               utm_medium: "firefox-desktop",
+             }
+           );
++        // LACUNA PATCH: Guard disabled state or null URI when caller guard enabled
++        if (
++          Services.prefs.getBoolPref(
++            "patch.toolkit.fxa_callers.guard.enabled",
++            true
++          ) &&
++          (Services.prefs.getBoolPref(
++            "patch.services.fxaccounts.enabled",
++            true
++          ) ||
++            !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++            !fxaUrl)
++        ) {
++          return;
++        }
++        // END LACUNA PATCH
+         browser.documentGlobal.openWebLinkIn(fxaUrl, "tab");
+       },
+     };

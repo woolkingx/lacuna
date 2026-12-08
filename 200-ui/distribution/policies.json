@@ -25,12 +25,14 @@
     },
     "ExtensionSettings": {
       "containtab@woolkingx.local": {
-        "installation_mode": "normal_installed",
+        "installation_mode": "allowed",
         "updates_disabled": true,
-        "private_browsing": true
+        "private_browsing": true,
+        "default_area": "navbar"
       },
       "uBlock0@raymondhill.net": {
-        "installation_mode": "normal_installed"
+        "installation_mode": "allowed",
+        "default_area": "navbar"
       }
     }
   }

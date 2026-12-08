@@ -20,9 +20,15 @@ import sys
 from pathlib import Path
 
 PATCH_ROOT = Path(__file__).resolve().parent.parent
-PREF_CALL = re.compile(r'StaticPrefs::patch_[a-zA-Z0-9_]+\s*\(\s*\)')
-GUARD_NEG = re.compile(r'if\s*\(\s*!\s*(mozilla::)?StaticPrefs::(patch_[a-zA-Z0-9_]+)\s*\(\s*\)\s*\)')
-GUARD_POS = re.compile(r'if\s*\(\s*(mozilla::)?StaticPrefs::(patch_[a-zA-Z0-9_]+)\s*\(\s*\)\s*\)')
+PREF_CALL = re.compile(
+    r'(?:StaticPrefs::(patch_[a-zA-Z0-9_]+)\s*\(\s*\)|static_prefs::pref!\(\s*"(patch\.[^"]+)"\s*\))'
+)
+GUARD_NEG = re.compile(
+    r'if\s*\(?\s*!\s*(?:(?:mozilla::)?StaticPrefs::(patch_[a-zA-Z0-9_]+)\s*\(\s*\)|static_prefs::pref!\(\s*"(patch\.[^"]+)"\s*\))'
+)
+GUARD_POS = re.compile(
+    r'if\s*\(?\s*(?:(?:mozilla::)?StaticPrefs::(patch_[a-zA-Z0-9_]+)\s*\(\s*\)|static_prefs::pref!\(\s*"(patch\.[^"]+)"\s*\))'
+)
 
 def scan():
     negatives = []
@@ -35,18 +41,20 @@ def scan():
             if not line.startswith('+'):
                 continue
             body = line[1:]
-            if 'StaticPrefs::patch_' not in body:
+            if 'StaticPrefs::patch_' not in body and 'static_prefs::pref!("patch.' not in body:
                 continue
             mneg = GUARD_NEG.search(body)
             mpos = GUARD_POS.search(body)
             if mneg:
-                negatives.append((rel, lineno, mneg.group(2), body.strip()))
+                pref = mneg.group(1) or mneg.group(2)
+                negatives.append((rel, lineno, pref, body.strip()))
             elif mpos:
-                positives.append((rel, lineno, mpos.group(2), body.strip()))
+                pref = mpos.group(1) or mpos.group(2)
+                positives.append((rel, lineno, pref, body.strip()))
             else:
                 m = PREF_CALL.search(body)
                 if m:
-                    other.append((rel, lineno, m.group(0), body.strip()))
+                    other.append((rel, lineno, m.group(1) or m.group(2) or m.group(0), body.strip()))
     return negatives, positives, other
 
 def main():

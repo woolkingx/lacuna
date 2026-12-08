@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lacuna.local/schemas/todo-frontmatter.schema.json",
   "title": "Lacuna todo.md YAML front-matter",
-  "description": "Required + optional fields for the YAML block at the top of every {N}-{dir}/{N}-{dir}-{module}-todo.md file. Source of truth: docs/handbook/schema.md § YAML schema.",
+  "description": "Required + optional fields for the YAML block at the top of every {N}-{dir}/{N}-{dir}-{module}-todo.md file. Source of truth: handbook/schema.md § YAML schema.",
   "type": "object",
   "additionalProperties": false,
   "required": ["number", "directory", "module", "status", "last_updated"],
@@ -15,8 +15,8 @@
     },
     "directory": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "Directory slug without numeric prefix. Lowercase ASCII, hyphen-separated."
+      "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$",
+      "description": "Directory slug without numeric prefix. Lowercase ASCII, hyphen- or underscore-separated."
     },
     "module": {
       "type": "string",
@@ -35,7 +35,7 @@
         "superseded",
         "completed"
       ],
-      "description": "Lifecycle state. See docs/handbook/schema.md for definitions."
+      "description": "Lifecycle state. See handbook/schema.md for definitions."
     },
     "patch_file": {
       "oneOf": [

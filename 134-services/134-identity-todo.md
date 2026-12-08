@@ -3,20 +3,25 @@ number: 134
 directory: services
 module: identity
 status: prefs_only
-last_updated: 2026-12-03T02:42:59+08:00
+last_updated: 2026-12-07T20:42:00+08:00
 ---
 
 # 134-services-identity
 
 ## Conclusion
 
-- Patch: none
+- Patch: none (runtime URL/pairing guards implemented in sibling `134-fxaccounts.patch`)
 - Prefs: 134-identity-prefs.json
-- Identity service prefs (FxAccounts disable, auth endpoint config). See 134-fxaccounts for audit rationale.
+- Identity service prefs (FxAccounts disable, auth endpoint clearing). Paired with `134-fxaccounts` (`patch.services.fxaccounts.enabled`) and `200-ui/lacuna.js` opt-in linkage (`clearUserPref` restores all 7 cleared URLs and `pairing.enabled` when user opts in; re-clears on re-lock).
 
-- **Decision:** `prefs_only` (`Patch: none`; in `134-identity-prefs.json`, in addition to `identity.fxaccounts.enabled: false`, added `identity.fxaccounts.pairing.enabled: false` and cleared `auth.uri`, `remote.root`, `remote.profile.uri`, `remote.oauth.uri`, `remote.pairing.uri`, `identity.sync.tokenserver.uri`, and `autoconfig.uri` as defense in depth).
+- **Decision:** `prefs_only` (`Patch: none`; in `134-identity-prefs.json`, in addition to `identity.fxaccounts.enabled: false`, added `identity.fxaccounts.pairing.enabled: false` and cleared 7 FxA/OAuth/Pairing/TokenServer URL prefs as defense-in-depth, paired with `134-fxaccounts.patch` for null-safe handling and `200-ui` for opt-in recovery).
 
 ## Changelog
+
+### 2026-12-07 - Paired 134-identity-prefs.json with 134-fxaccounts.patch and 200-ui opt-in restoration
+
+- Kept all 7 cleared URLs and `identity.fxaccounts.enabled = false` / `pairing.enabled = false` in `134-identity-prefs.json` as defense-in-depth defaults.
+- Linked `identity.fxaccounts.enabled` with `patch.services.fxaccounts.enabled` (`134-fxaccounts.patch`) and `200-ui/lacuna.js` so opt-in clears empty user overrides via `Services.prefs.clearUserPref` instead of leaving endpoints permanently broken.
 
 ### 2026-12-03 - Completed FxA/Sync endpoint clearing and closed synchronously with fxaccounts/sync as prefs_only
 

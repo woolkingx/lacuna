@@ -1,8 +1,8 @@
 diff --git a/browser/components/preferences/main.js b/browser/components/preferences/main.js
-index b66ff919d93..4d1c982988e 100644
+index b3ffca79af8..014dcf3879c 100644
 --- a/browser/components/preferences/main.js
 +++ b/browser/components/preferences/main.js
-@@ -1363,16 +1363,33 @@ var gMainPane = {
+@@ -1372,16 +1385,33 @@ var gMainPane = {
        }
      }
  

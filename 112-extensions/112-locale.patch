@@ -1,5 +1,5 @@
 diff --git a/toolkit/mozapps/extensions/AddonManager.sys.mjs b/toolkit/mozapps/extensions/AddonManager.sys.mjs
-index 3d7781c0e9b..fdbf702a821 100644
+index 4c3cdf2e0e4..daf086d3c88 100644
 --- a/toolkit/mozapps/extensions/AddonManager.sys.mjs
 +++ b/toolkit/mozapps/extensions/AddonManager.sys.mjs
 @@ -1122,6 +1122,13 @@ var AddonManagerInternal = {

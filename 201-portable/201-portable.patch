@@ -1,49 +1,1585 @@
-diff --git a/toolkit/xre/nsXREDirProvider.cpp b/toolkit/xre/nsXREDirProvider.cpp
-index fea288aa5b6..ca966de8479 100644
---- a/toolkit/xre/nsXREDirProvider.cpp
-+++ b/toolkit/xre/nsXREDirProvider.cpp
-@@ -1110,6 +1110,44 @@ nsresult nsXREDirProvider::GetUserDataDirectoryHome(nsIFile** aFile,
-   // Copied from nsAppFileLocationProvider (more or less)
-   nsCOMPtr<nsIFile> localDir;
+diff --git a/toolkit/components/extensions/Extension.sys.mjs b/toolkit/components/extensions/Extension.sys.mjs
+index c4344b8d878..7f571c8068f 100644
+--- a/toolkit/components/extensions/Extension.sys.mjs
++++ b/toolkit/components/extensions/Extension.sys.mjs
+@@ -2125,8 +2125,56 @@ export class ExtensionData {
+         dependencies.add(`${api}@experiments.addons.mozilla.org`);
+       }
  
-+  // LACUNA PATCH: Portable mode - check for data/ folder next to executable
-+  if (gDirServiceProvider && gDirServiceProvider->GetGREBinDir()) {
-+    nsCOMPtr<nsIFile> portableDir;
-+    nsresult rv = gDirServiceProvider->GetGREBinDir()->Clone(getter_AddRefs(portableDir));
-+    if (NS_SUCCEEDED(rv)) {
-+      rv = portableDir->Append(u"data"_ns);
-+      if (NS_SUCCEEDED(rv)) {
-+        bool exists = false;
-+        portableDir->Exists(&exists);
-+        if (exists) {
-+          // Portable mode activated - use data/ directory
-+          nsString path;
-+          portableDir->GetPath(path);
-+          printf("[LACUNA] Portable mode: Using existing data/ directory at %s\n", NS_ConvertUTF16toUTF8(path).get());
-+          portableDir.forget(aFile);
-+          return NS_OK;
-+        } else {
-+          // Create data/ directory if not exists
-+          rv = portableDir->Create(nsIFile::DIRECTORY_TYPE, 0700);
-+          nsString path;
-+          portableDir->GetPath(path);
-+          if (NS_SUCCEEDED(rv)) {
-+            printf("[LACUNA] Portable mode: Created data/ directory at %s\n", NS_ConvertUTF16toUTF8(path).get());
-+            portableDir.forget(aFile);
-+            return NS_OK;
-+          } else if (rv == NS_ERROR_FILE_ALREADY_EXISTS) {
-+            printf("[LACUNA] Portable mode: Using data/ directory at %s (already exists)\n", NS_ConvertUTF16toUTF8(path).get());
-+            portableDir.forget(aFile);
-+            return NS_OK;
-+          } else {
-+            printf("[LACUNA] Portable mode: Failed to create data/ directory at %s (error: 0x%X)\n", NS_ConvertUTF16toUTF8(path).get(), static_cast<uint32_t>(rv));
++      // LACUNA PATCH: Resolve GreBinD file:// prefix when portable cache ~/ contraction is active
++      let greUriPrefix = null;
++      if (
++        Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
++        !Services.env.get("MOZ_APP_DATA")
++      ) {
++        try {
++          let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++          let dataDir = greBin.clone();
++          dataDir.append("data");
++          if (dataDir.exists() && dataDir.isDirectory()) {
++            let prefix = Services.io.newFileURI(greBin).spec;
++            if (prefix.endsWith("/")) {
++              greUriPrefix = prefix;
++            }
 +          }
++        } catch {}
++      }
++      let toPortableURI = spec => {
++        if (!greUriPrefix || typeof spec !== "string") {
++          return spec;
++        }
++        let isJar = spec.startsWith("jar:");
++        let inner = isJar ? spec.slice(4) : spec;
++        let bangIdx = isJar ? inner.indexOf("!/") : -1;
++        if (isJar && bangIdx <= 0) {
++          return spec;
++        }
++        let filePart = isJar ? inner.slice(0, bangIdx) : inner;
++        let matches =
++          AppConstants.platform === "win"
++            ? filePart.slice(0, greUriPrefix.length).toLowerCase() ===
++              greUriPrefix.toLowerCase()
++            : filePart.startsWith(greUriPrefix);
++        if (!matches) {
++          return spec;
++        }
++        let rel = filePart.slice(greUriPrefix.length);
++        if (
++          rel.includes("\\") ||
++          rel.split("/").some(s => s === "." || s === "..")
++        ) {
++          return spec;
++        }
++        return isJar ? `jar:~/${rel}${inner.slice(bangIdx)}` : `~/${rel}`;
++      };
++      // END LACUNA PATCH
++
+       let moduleData = data => ({
+-        url: this.rootURI.resolve(data.script),
++        url: toPortableURI(this.rootURI.resolve(data.script)),
+         events: data.events,
+         paths: data.paths,
+         scopes: data.scopes,
+@@ -2171,7 +2219,7 @@ export class ExtensionData {
+           let childModules = {};
+ 
+           for (let [name, data] of Object.entries(manifest.experiment_apis)) {
+-            let schema = this.getURL(data.schema);
++            let schema = toPortableURI(this.getURL(data.schema));
+ 
+             if (!schemaPromises.has(schema)) {
+               schemaPromises.set(
+@@ -3726,9 +3774,72 @@ export class Extension extends ExtensionData {
+ 
+   async parseManifest() {
+     await this.startupClearCachePromise;
+-    return StartupCache.manifests.get(this.manifestCacheKey, () =>
+-      super.parseManifest()
++    let manifestData = await StartupCache.manifests.get(
++      this.manifestCacheKey,
++      () => super.parseManifest()
+     );
++    // LACUNA PATCH: Share GreBinD file:// prefix to extension child processes & expand portable ~/ schemaURLs
++    if (!Services.env.get("MOZ_APP_DATA")) {
++      let grePrefix = Services.ppmm.sharedData.get(
++        "extensions/portableGreUriPrefix"
++      );
++      if (
++        !grePrefix &&
++        Services.appinfo.processType === Ci.nsIXULRuntime.PROCESS_TYPE_DEFAULT
++      ) {
++        try {
++          let prefix = Services.io.newFileURI(
++            Services.dirsvc.get("GreBinD", Ci.nsIFile)
++          ).spec;
++          grePrefix = prefix.endsWith("/") ? prefix : `${prefix}/`;
++          Services.ppmm.sharedData.set(
++            "extensions/portableGreUriPrefix",
++            grePrefix
++          );
++          Services.ppmm.sharedData.flush();
++        } catch {}
++      }
++      if (grePrefix && manifestData?.schemaURLs?.size) {
++        let needsExpand = false;
++        for (let url of manifestData.schemaURLs.keys()) {
++          if (
++            typeof url === "string" &&
++            (url.startsWith("~/") || url.startsWith("jar:~/"))
++          ) {
++            needsExpand = true;
++            break;
++          }
++        }
++        if (needsExpand) {
++          let expandedSchemas = new Map();
++          for (let [url, entry] of manifestData.schemaURLs) {
++            let expandedUrl = url;
++            if (typeof url === "string") {
++              let isJar = url.startsWith("jar:~/");
++              if (url.startsWith("~/") || isJar) {
++                let sub = isJar ? url.slice(6) : url.slice(2);
++                let bangIdx = isJar ? sub.indexOf("!/") : -1;
++                let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
++                if (
++                  (!isJar || bangIdx >= 0) &&
++                  !rel.startsWith("/") &&
++                  !rel.includes("\\") &&
++                  !rel.split("/").some(s => s === "." || s === "..")
++                ) {
++                  expandedUrl = isJar
++                    ? `jar:${grePrefix}${rel}${sub.slice(bangIdx)}`
++                    : `${grePrefix}${rel}`;
++                }
++              }
++            }
++            expandedSchemas.set(expandedUrl, entry);
++          }
++          return { ...manifestData, schemaURLs: expandedSchemas };
++        }
++      }
++    }
++    // END LACUNA PATCH
++    return manifestData;
+   }
+ 
+   async cachePermissions() {
+diff --git a/toolkit/components/extensions/ExtensionCommon.sys.mjs b/toolkit/components/extensions/ExtensionCommon.sys.mjs
+index 78289db257b..470983d6ec3 100644
+--- a/toolkit/components/extensions/ExtensionCommon.sys.mjs
++++ b/toolkit/components/extensions/ExtensionCommon.sys.mjs
+@@ -1511,6 +1511,69 @@ class SchemaAPIManager extends EventEmitter {
+       this.eventModules = new DefaultMap(() => new Set(), data.eventModules);
+       this.settingsModules = new Set(data.settingsModules);
+       this.schemaURLs = data.schemaURLs;
++
++      // LACUNA PATCH: Expand portable ~/ module/schema URIs on deserialization
++      if (!Services.env.get("MOZ_APP_DATA")) {
++        let grePrefix = null;
++        let expandUri = spec => {
++          if (typeof spec !== "string") {
++            return spec;
++          }
++          let isJar = spec.startsWith("jar:~/");
++          if (!spec.startsWith("~/") && !isJar) {
++            return spec;
++          }
++          let sub = isJar ? spec.slice(6) : spec.slice(2);
++          let bangIdx = isJar ? sub.indexOf("!/") : -1;
++          let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
++          if (
++            (isJar && bangIdx < 0) ||
++            rel.startsWith("/") ||
++            rel.includes("\\") ||
++            rel.split("/").some(s => s === "." || s === "..")
++          ) {
++            return spec;
++          }
++          if (grePrefix === null) {
++            grePrefix =
++              Services.cpmm.sharedData.get("extensions/portableGreUriPrefix") ||
++              "";
++            if (
++              !grePrefix &&
++              Services.appinfo.processType ===
++                Ci.nsIXULRuntime.PROCESS_TYPE_DEFAULT
++            ) {
++              try {
++                let prefix = Services.io.newFileURI(
++                  Services.dirsvc.get("GreBinD", Ci.nsIFile)
++                ).spec;
++                grePrefix = prefix.endsWith("/") ? prefix : `${prefix}/`;
++              } catch {
++                grePrefix = "";
++              }
++            }
++          }
++          if (!grePrefix) {
++            return spec;
++          }
++          return isJar
++            ? `jar:${grePrefix}${rel}${sub.slice(bangIdx)}`
++            : `${grePrefix}${rel}`;
++        };
++        for (let details of this.modules.values()) {
++          if (details?.url) {
++            details.url = expandUri(details.url);
++          }
++        }
++        if (this.schemaURLs?.size) {
++          let expandedSchemas = new Map();
++          for (let [url, entry] of this.schemaURLs) {
++            expandedSchemas.set(expandUri(url), entry);
++          }
++          this.schemaURLs = expandedSchemas;
++        }
++      }
++      // END LACUNA PATCH
+     }
+ 
+     this._modulesJSONLoaded = true;
+diff --git a/toolkit/mozapps/extensions/AddonManagerStartup.cpp b/toolkit/mozapps/extensions/AddonManagerStartup.cpp
+index 50984702a8e..7a2e6dbf75e 100644
+--- a/toolkit/mozapps/extensions/AddonManagerStartup.cpp
++++ b/toolkit/mozapps/extensions/AddonManagerStartup.cpp
+@@ -352,10 +352,14 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
+   InstallLocation(JSContext* cx, const JS::Value& value);
+ 
+   MOZ_IMPLICIT InstallLocation(PropertyIterElem& iter)
+-      : InstallLocation(iter.Cx(), iter.Value()) {}
++      : InstallLocation(iter.Cx(), iter.Value()) {
++    mName = iter.Name();
++  }
+ 
+   InstallLocation(const InstallLocation& other)
+-      : InstallLocation(other.mCx, JS::ObjectValue(*other.mObject)) {}
++      : InstallLocation(other.mCx, JS::ObjectValue(*other.mObject)) {
++    mName = other.mName;
++  }
+ 
+   void SetChanged(bool changed) {
+     JS::Rooted<JSObject*> obj(mCx, mObject);
+@@ -368,6 +372,8 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
+ 
+   PropertyIter& Addons() { return mAddonsIter.ref(); }
+ 
++  const nsString& Name() const { return mName; }
++
+   nsString Path() { return GetString("path"); }
+ 
+   bool ShouldCheckStartupModifications() {
+@@ -375,6 +381,7 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
+   }
+ 
+  private:
++  nsString mName;
+   JS::Rooted<JSObject*> mAddonsObj;
+   Maybe<PropertyIter> mAddonsIter;
+ };
+@@ -418,6 +425,36 @@ class MOZ_STACK_CLASS Addon : public WrapperBase {
+   InstallLocation& mLocation;
+ };
+ 
++// LACUNA PATCH: Resolve known profile/app InstallLocations via unified DirectoryService
++static Result<nsCOMPtr<nsIFile>, nsresult> ResolveUnifiedLocationDir(
++    const nsAString& aLocationName) {
++  struct LocationMapping {
++    const char16_t* name;
++    const char* dirKey;
++    const char* subdir;
++  };
++  static constexpr LocationMapping kMappings[] = {
++      {u"app-profile", NS_APP_USER_PROFILE_50_DIR, "extensions"},
++      {u"app-system-profile", NS_APP_USER_PROFILE_50_DIR, "system-extensions"},
++      {u"app-global", XRE_ADDON_APP_DIR, "extensions"},
++  };
++
++  for (const auto& entry : kMappings) {
++    if (aLocationName.Equals(entry.name)) {
++      nsCOMPtr<nsIFile> dir;
++      if (NS_SUCCEEDED(NS_GetSpecialDirectory(entry.dirKey,
++                                              getter_AddRefs(dir))) &&
++          dir) {
++        MOZ_TRY(dir->AppendNative(nsDependentCString(entry.subdir)));
++        return std::move(dir);
++      }
++      return Err(NS_ERROR_NOT_AVAILABLE);
++    }
++  }
++  return Err(NS_ERROR_NOT_AVAILABLE);
++}
++// END LACUNA PATCH
++
+ Result<nsCOMPtr<nsIFile>, nsresult> Addon::FullPath() {
+   nsString path = Path();
+ 
+@@ -427,8 +464,14 @@ Result<nsCOMPtr<nsIFile>, nsresult> Addon::FullPath() {
+     return std::move(file);
+   }
+ 
+-  // If not an absolute path, fall back to a relative path from the location.
+-  MOZ_TRY(NS_NewLocalFile(mLocation.Path(), getter_AddRefs(file)));
++  // If not an absolute path, prefer unified DirectoryService for app/profile
++  // locations so moved/copied portable installs do not use stale JSON paths.
++  auto unifiedDir = ResolveUnifiedLocationDir(mLocation.Name());
++  if (unifiedDir.isOk()) {
++    file = unifiedDir.unwrap();
++  } else {
++    MOZ_TRY(NS_NewLocalFile(mLocation.Path(), getter_AddRefs(file)));
++  }
+ 
+   MOZ_TRY(file->AppendRelativePath(path));
+   return std::move(file);
+diff --git a/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs b/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs
+index e0c5b732f01..fc949eb8e9a 100644
+--- a/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs
++++ b/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs
+@@ -761,6 +761,59 @@ export class AddonInternal {
+   toJSON() {
+     let obj = copyProperties(this, PROP_JSON_FIELDS);
+     obj.location = this.location.name;
++    // LACUNA PATCH: Contract portable GreBinD-anchored DBAddon path and rootURI to ~/
++    if (
++      Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
++      !Services.env.get("MOZ_APP_DATA")
++    ) {
++      try {
++        let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++        let dataDir = greBin.clone();
++        dataDir.append("data");
++        if (dataDir.exists() && dataDir.isDirectory()) {
++          if (obj.path) {
++            let addonFile = new nsIFile(obj.path);
++            if (greBin.equals(addonFile)) {
++              obj.path = "~/";
++            } else if (greBin.contains(addonFile)) {
++              let rel = addonFile.getRelativeDescriptor(greBin);
++              if (rel && !rel.startsWith("../") && rel !== "..") {
++                obj.path = `~/${rel}`;
++              }
++            }
++          }
++          if (typeof obj.rootURI === "string") {
++            let grePrefix = Services.io.newFileURI(greBin).spec;
++            if (!grePrefix.endsWith("/")) {
++              grePrefix += "/";
++            }
++            let isJar = obj.rootURI.startsWith("jar:");
++            let inner = isJar ? obj.rootURI.slice(4) : obj.rootURI;
++            let bangIdx = isJar ? inner.indexOf("!/") : -1;
++            if (!isJar || bangIdx > 0) {
++              let filePart = isJar ? inner.slice(0, bangIdx) : inner;
++              let isWin = Services.appinfo?.OS === "WINNT";
++              let matches = isWin
++                ? filePart.slice(0, grePrefix.length).toLowerCase() ===
++                  grePrefix.toLowerCase()
++                : filePart.startsWith(grePrefix);
++              if (matches) {
++                let rel = filePart.slice(grePrefix.length);
++                if (
++                  !rel.includes("\\") &&
++                  !rel.split("/").some(s => s === "." || s === "..")
++                ) {
++                  obj.rootURI = isJar
++                    ? `jar:~/${rel}${inner.slice(bangIdx)}`
++                    : `~/${rel}`;
++                }
++              }
++            }
++          }
++        }
++      } catch {}
++    }
++    // END LACUNA PATCH
+     return obj;
+   }
+ 
+@@ -1987,6 +2040,70 @@ export const XPIDatabase = {
+       // Make AddonInternal instances from the loaded data and save them
+       let addonDB = new Map();
+       await forEach(aInputAddons.addons, loadedAddon => {
++        // LACUNA PATCH: Expand portable ~/ DBAddon path and rootURI on extensions.json load
++        if (
++          !Services.env.get("MOZ_APP_DATA") &&
++          ((typeof loadedAddon.path === "string" &&
++            (loadedAddon.path === "~/" || loadedAddon.path.startsWith("~/"))) ||
++            (typeof loadedAddon.rootURI === "string" &&
++              (loadedAddon.rootURI.startsWith("~/") ||
++                loadedAddon.rootURI.startsWith("jar:~/"))))
++        ) {
++          try {
++            let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++            if (
++              typeof loadedAddon.path === "string" &&
++              (loadedAddon.path === "~/" || loadedAddon.path.startsWith("~/"))
++            ) {
++              let sub = loadedAddon.path.slice(2);
++              if (
++                !sub.startsWith("/") &&
++                !sub.includes("\\") &&
++                !sub.split("/").some(s => s === "." || s === "..")
++              ) {
++                if (!sub) {
++                  loadedAddon.path = greBin.path;
++                } else {
++                  let f = Cc["@mozilla.org/file/local;1"].createInstance(
++                    Ci.nsIFile
++                  );
++                  f.setRelativeDescriptor(greBin, sub);
++                  loadedAddon.path = f.path;
++                }
++              }
++            }
++            if (typeof loadedAddon.rootURI === "string") {
++              let isJar = loadedAddon.rootURI.startsWith("jar:~/");
++              if (loadedAddon.rootURI.startsWith("~/") || isJar) {
++                let sub = isJar
++                  ? loadedAddon.rootURI.slice(6)
++                  : loadedAddon.rootURI.slice(2);
++                let bangIdx = isJar ? sub.indexOf("!/") : -1;
++                let rel = isJar
++                  ? bangIdx >= 0
++                    ? sub.slice(0, bangIdx)
++                    : ""
++                  : sub;
++                if (
++                  (!isJar || bangIdx >= 0) &&
++                  !rel.startsWith("/") &&
++                  !rel.includes("\\") &&
++                  !rel.split("/").some(s => s === "." || s === "..")
++                ) {
++                  let prefix = Services.io.newFileURI(greBin).spec;
++                  if (!prefix.endsWith("/")) {
++                    prefix += "/";
++                  }
++                  loadedAddon.rootURI = isJar
++                    ? `jar:${prefix}${rel}${sub.slice(bangIdx)}`
++                    : `${prefix}${rel}`;
++                }
++              }
++            }
++          } catch {}
++        }
++        // END LACUNA PATCH
++
+         if (loadedAddon.path) {
+           try {
+             loadedAddon._sourceBundle = new nsIFile(loadedAddon.path);
+diff --git a/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs b/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
+index f448b259154..286d7e9f938 100644
+--- a/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
++++ b/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
+@@ -492,6 +492,62 @@ class XPIState {
+     // Set default values.
+     this.type = "extension";
+ 
++    // LACUNA PATCH: Expand portable ~/ rootURI and path when restoring XPIState
++    if (
++      !Services.env.get("MOZ_APP_DATA") &&
++      ((typeof saved.rootURI === "string" &&
++        (saved.rootURI.startsWith("~/") || saved.rootURI.startsWith("jar:~/"))) ||
++        (typeof saved.path === "string" &&
++          (saved.path === "~/" || saved.path.startsWith("~/"))))
++    ) {
++      saved = { ...saved };
++      try {
++        let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++        if (
++          typeof saved.path === "string" &&
++          (saved.path === "~/" || saved.path.startsWith("~/"))
++        ) {
++          let sub = saved.path.slice(2);
++          if (
++            !sub.startsWith("/") &&
++            !sub.includes("\\") &&
++            !sub.split("/").some(s => s === "." || s === "..")
++          ) {
++            if (!sub) {
++              saved.path = greBin.path;
++            } else {
++              let f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
++              f.setRelativeDescriptor(greBin, sub);
++              saved.path = f.path;
++            }
++          }
++        }
++        if (typeof saved.rootURI === "string") {
++          let isJar = saved.rootURI.startsWith("jar:~/");
++          if (saved.rootURI.startsWith("~/") || isJar) {
++            let sub = isJar ? saved.rootURI.slice(6) : saved.rootURI.slice(2);
++            let bangIdx = isJar ? sub.indexOf("!/") : -1;
++            let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
++            if (
++              (!isJar || bangIdx >= 0) &&
++              !rel.startsWith("/") &&
++              !rel.includes("\\") &&
++              !rel.split("/").some(s => s === "." || s === "..")
++            ) {
++              let prefix = Services.io.newFileURI(greBin).spec;
++              if (!prefix.endsWith("/")) {
++                prefix += "/";
++              }
++              saved.rootURI = isJar
++                ? `jar:${prefix}${rel}${sub.slice(bangIdx)}`
++                : `${prefix}${rel}`;
++            }
++          }
++        }
++      } catch {}
++    }
++    // END LACUNA PATCH
++
+     for (let prop of JSON_FIELDS) {
+       if (prop in saved) {
+         this[prop] = saved[prop];
+@@ -595,6 +651,62 @@ class XPIState {
+     if (this.startupData) {
+       json.startupData = this.startupData;
+     }
++    // LACUNA PATCH: Contract portable GreBinD-anchored XPIState rootURI and path to ~/
++    if (
++      Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
++      !Services.env.get("MOZ_APP_DATA")
++    ) {
++      try {
++        let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++        let dataDir = greBin.clone();
++        dataDir.append("data");
++        if (dataDir.exists() && dataDir.isDirectory()) {
++          if (typeof json.rootURI === "string") {
++            let grePrefix = Services.io.newFileURI(greBin).spec;
++            if (!grePrefix.endsWith("/")) {
++              grePrefix += "/";
++            }
++            let isJar = json.rootURI.startsWith("jar:");
++            let inner = isJar ? json.rootURI.slice(4) : json.rootURI;
++            let bangIdx = isJar ? inner.indexOf("!/") : -1;
++            if (!isJar || bangIdx > 0) {
++              let filePart = isJar ? inner.slice(0, bangIdx) : inner;
++              let matches =
++                AppConstants.platform === "win"
++                  ? filePart.slice(0, grePrefix.length).toLowerCase() ===
++                    grePrefix.toLowerCase()
++                  : filePart.startsWith(grePrefix);
++              if (matches) {
++                let rel = filePart.slice(grePrefix.length);
++                if (
++                  !rel.includes("\\") &&
++                  !rel.split("/").some(s => s === "." || s === "..")
++                ) {
++                  json.rootURI = isJar
++                    ? `jar:~/${rel}${inner.slice(bangIdx)}`
++                    : `~/${rel}`;
++                }
++              }
++            }
++          }
++          if (
++            json.path &&
++            this.file &&
++            (!this.location.dir || !this.location.dir.contains(this.file))
++          ) {
++            if (greBin.equals(this.file)) {
++              json.path = "~/";
++            } else if (greBin.contains(this.file)) {
++              let rel = this.file.getRelativeDescriptor(greBin);
++              if (rel && !rel.startsWith("../") && rel !== "..") {
++                json.path = `~/${rel}`;
++              }
++            }
++          }
++        }
++      } catch {}
++    }
++    // END LACUNA PATCH
+     return json;
+   }
+ 
+@@ -756,6 +868,32 @@ class XPIStateLocation extends Map {
+   }
+ 
+   restore(saved) {
++    // LACUNA PATCH: Expand portable ~/ location path before relocation check
++    if (
++      !Services.env.get("MOZ_APP_DATA") &&
++      typeof saved.path === "string" &&
++      (saved.path === "~/" || saved.path.startsWith("~/"))
++    ) {
++      try {
++        let sub = saved.path.slice(2);
++        if (
++          !sub.startsWith("/") &&
++          !sub.includes("\\") &&
++          !sub.split("/").some(s => s === "." || s === "..")
++        ) {
++          let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++          if (!sub) {
++            saved = { ...saved, path: greBin.path };
++          } else {
++            let f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
++            f.setRelativeDescriptor(greBin, sub);
++            saved = { ...saved, path: f.path };
++          }
++        }
++      } catch {}
++    }
++    // END LACUNA PATCH
++
+     // If saved.path mismatches with this.path, then the location has been
+     // reloaded and the rootURI for all the add-ons in the relocated location
+     // will have to be recomputed to make sure it points to the new absolute
+@@ -807,6 +945,29 @@ class XPIStateLocation extends Map {
+ 
+     if (this.path) {
+       json.path = this.path;
++      // LACUNA PATCH: Contract portable GreBinD-anchored location path to ~/
++      if (
++        Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
++        !Services.env.get("MOZ_APP_DATA")
++      ) {
++        try {
++          let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++          let dataDir = greBin.clone();
++          dataDir.append("data");
++          if (dataDir.exists() && dataDir.isDirectory()) {
++            let locFile = new nsIFile(this.path);
++            if (greBin.equals(locFile)) {
++              json.path = "~/";
++            } else if (greBin.contains(locFile)) {
++              let rel = locFile.getRelativeDescriptor(greBin);
++              if (rel && !rel.startsWith("../") && rel !== "..") {
++                json.path = `~/${rel}`;
++              }
++            }
++          }
++        } catch {}
++      }
++      // END LACUNA PATCH
+     }
+ 
+     if (STARTUP_MTIME_SCOPES.includes(this.name)) {
+diff --git a/toolkit/profile/nsToolkitProfileService.cpp b/toolkit/profile/nsToolkitProfileService.cpp
+index 3f3359aaeb7..4d000206b34 100644
+--- a/toolkit/profile/nsToolkitProfileService.cpp
++++ b/toolkit/profile/nsToolkitProfileService.cpp
+@@ -123,6 +123,205 @@ nsTArray<UniquePtr<KeyValue>> GetSectionStrings(nsINIParser* aParser,
+   return strings;
+ }
+ 
++// LACUNA PATCH: Portable .ini path normalization, leaf recovery & disk pre-scan helpers
++static void NormalizePortableDescriptorSlashes(nsACString& aDesc) {
++#ifdef XP_WIN
++  aDesc.ReplaceChar('/', '\\');
++#endif
++}
++
++static bool ProfileDescriptorsEqual(const nsACString& aLhs,
++                                    const nsACString& aRhs) {
++#ifdef XP_WIN
++  nsAutoCString lhs(aLhs);
++  nsAutoCString rhs(aRhs);
++  NormalizePortableDescriptorSlashes(lhs);
++  NormalizePortableDescriptorSlashes(rhs);
++  return lhs.Equals(rhs, nsCaseInsensitiveCStringComparator);
++#else
++  return aLhs.Equals(aRhs);
++#endif
++}
++
++static bool IsUsableDir(nsIFile* aDir) {
++  if (!aDir) {
++    return false;
++  }
++  bool exists = false;
++  bool isDir = false;
++  return NS_SUCCEEDED(aDir->Exists(&exists)) && exists &&
++         NS_SUCCEEDED(aDir->IsDirectory(&isDir)) && isDir;
++}
++
++static bool IsUsableProfileDir(nsToolkitProfile* aCandidate) {
++  if (!aCandidate) {
++    return false;
++  }
++  nsCOMPtr<nsIFile> rootDir = aCandidate->GetRootDir();
++  return IsUsableDir(rootDir);
++}
++
++static bool TryRecoverPortableProfileLeaf(nsIFile* aStaleDir,
++                                          const nsACString& aRawPath,
++                                          nsIFile** aRecoveredDir) {
++  if (!aRecoveredDir || !gDirServiceProvider) {
++    return false;
++  }
++  *aRecoveredDir = nullptr;
++
++  nsAutoString leafName;
++  if (aStaleDir) {
++    (void)aStaleDir->GetLeafName(leafName);
++  }
++  if (leafName.IsEmpty() && !aRawPath.IsEmpty()) {
++    int32_t slash = aRawPath.RFindChar('/');
++    int32_t bslash = aRawPath.RFindChar('\\');
++    int32_t sep = slash > bslash ? slash : bslash;
++    nsDependentCSubstring tail =
++        sep != kNotFound ? Substring(aRawPath, sep + 1) : nsDependentCSubstring(aRawPath);
++    CopyUTF8toUTF16(tail, leafName);
++  }
++  if (leafName.IsEmpty() || leafName.EqualsLiteral(".") ||
++      leafName.EqualsLiteral("..") || leafName.FindChar('/') != kNotFound ||
++      leafName.FindChar('\\') != kNotFound) {
++    return false;
++  }
++
++  nsCOMPtr<nsIFile> profilesRoot;
++  if (NS_FAILED(gDirServiceProvider->GetUserProfilesRootDir(
++          getter_AddRefs(profilesRoot))) ||
++      !profilesRoot) {
++    return false;
++  }
++  nsCOMPtr<nsIFile> candidate;
++  if (NS_FAILED(profilesRoot->Clone(getter_AddRefs(candidate))) ||
++      NS_FAILED(candidate->Append(leafName)) || !IsUsableDir(candidate)) {
++    return false;
++  }
++  candidate.forget(aRecoveredDir);
++  return true;
++}
++
++static bool ResolvePortableProfileCandidate(const nsACString& aDescOrPath,
++                                            nsIFile** aOutDir) {
++  if (!aOutDir) {
++    return false;
++  }
++  *aOutDir = nullptr;
++  nsCOMPtr<nsIFile> dir;
++  if (NS_SUCCEEDED(
++          nsXREDirProvider::ResolveDescriptorWithTilde(aDescOrPath, getter_AddRefs(dir))) &&
++      IsUsableDir(dir)) {
++    dir.forget(aOutDir);
++    return true;
++  }
++  if (nsXREDirProvider::IsPortableDataMode()) {
++    nsCOMPtr<nsIFile> recovered;
++    if (TryRecoverPortableProfileLeaf(dir, aDescOrPath,
++                                      getter_AddRefs(recovered))) {
++      recovered.forget(aOutDir);
++      return true;
++    }
++  }
++  return false;
++}
++
++static bool DescriptorMatchesProfileOrRaw(const nsACString& aInstallDesc,
++                                          const nsACString& aNormalizedDesc,
++                                          const nsACString& aRawIniPath,
++                                          nsToolkitProfile* aProfile) {
++  if (ProfileDescriptorsEqual(aInstallDesc, aNormalizedDesc)) {
++    return true;
++  }
++  if (!aRawIniPath.IsEmpty() &&
++      ProfileDescriptorsEqual(aInstallDesc, aRawIniPath)) {
++    return true;
++  }
++  if (nsXREDirProvider::IsPortableDataMode() && IsUsableProfileDir(aProfile)) {
++    nsCOMPtr<nsIFile> resolved;
++    if (ResolvePortableProfileCandidate(aInstallDesc, getter_AddRefs(resolved))) {
++      nsCOMPtr<nsIFile> rootDir = aProfile->GetRootDir();
++      bool eq = false;
++      if (rootDir && NS_SUCCEEDED(rootDir->Equals(resolved, &eq)) && eq) {
++        return true;
++      }
++    }
++  }
++  return false;
++}
++
++static bool ShouldSkipDiskScanSubdir(const nsAString& aLeafName) {
++  return aLeafName.IsEmpty() || aLeafName.EqualsLiteral(".") ||
++         aLeafName.EqualsLiteral("..") ||
++         aLeafName.EqualsIgnoreCase("Crash Reports") ||
++         aLeafName.EqualsIgnoreCase("Pending Pings") ||
++         aLeafName.EqualsIgnoreCase("Profile Groups") ||
++         aLeafName.EqualsIgnoreCase("minidumps");
++}
++
++static bool IsPopulatedProfileDir(nsIFile* aDir) {
++  if (!IsUsableDir(aDir)) {
++    return false;
++  }
++  static const char* const kMarkers[] = {
++      "times.json",
++      "prefs.js",
++      "compatibility.ini",
++      "places.sqlite",
++  };
++  for (const char* marker : kMarkers) {
++    nsCOMPtr<nsIFile> probe;
++    bool exists = false;
++    if (NS_SUCCEEDED(aDir->Clone(getter_AddRefs(probe))) &&
++        NS_SUCCEEDED(probe->AppendNative(nsDependentCString(marker))) &&
++        NS_SUCCEEDED(probe->Exists(&exists)) && exists) {
++      return true;
++    }
++  }
++  return false;
++}
++
++static PRTime GetProfileScanMtime(nsIFile* aDir) {
++  PRTime best = 0;
++  static const char* const kTimeFiles[] = {"compatibility.ini", "times.json"};
++  for (const char* name : kTimeFiles) {
++    nsCOMPtr<nsIFile> probe;
++    bool exists = false;
++    PRTime mtime = 0;
++    if (NS_SUCCEEDED(aDir->Clone(getter_AddRefs(probe))) &&
++        NS_SUCCEEDED(probe->AppendNative(nsDependentCString(name))) &&
++        NS_SUCCEEDED(probe->Exists(&exists)) && exists &&
++        NS_SUCCEEDED(probe->GetLastModifiedTime(&mtime)) && mtime > best) {
++      best = mtime;
++    }
++  }
++  return best;
++}
++
++static int GetProfileScanTier(const nsACString& aLeaf,
++                              const nsACString& aUpdateChannel) {
++  if (!aUpdateChannel.IsEmpty()) {
++    nsAutoCString channelSuffix(".default-");
++    channelSuffix.Append(aUpdateChannel);
++    if (StringEndsWith(aLeaf, channelSuffix)) {
++      return 2;
++    }
++  }
++  if (aLeaf.Find(".default"_ns) != kNotFound) {
++    return 1;
++  }
++  return 0;
++}
++
++static nsCString DeriveProfileNameFromLeaf(const nsACString& aLeaf) {
++  int32_t dot = aLeaf.FindChar('.');
++  if (dot != kNotFound && static_cast<size_t>(dot + 1) < aLeaf.Length()) {
++    return nsCString(Substring(aLeaf, dot + 1));
++  }
++  return nsCString(aLeaf);
++}
++// END LACUNA PATCH
++
+ void RemoveProfileRecursion(const nsCOMPtr<nsIFile>& aDirectoryOrFile,
+                             bool aIsIgnoreRoot, bool aIsIgnoreLockfile,
+                             nsTArray<nsCOMPtr<nsIFile>>& aOutUndeletedFiles) {
+@@ -836,8 +1035,10 @@ bool nsToolkitProfileService::IsProfileForCurrentInstall(
+   }
+ 
+   nsCOMPtr<nsIFile> lastGreDir;
+-  rv = NS_NewLocalFileWithPersistentDescriptor(lastGreDirStr,
+-                                               getter_AddRefs(lastGreDir));
++  // LACUNA PATCH: Support portable ~/ prefix in compatibility.ini LastPlatformDir
++  rv = nsXREDirProvider::ResolveDescriptorWithTilde(lastGreDirStr,
++                                                    getter_AddRefs(lastGreDir));
++  // END LACUNA PATCH
+   NS_ENSURE_SUCCESS(rv, false);
+ 
+ #ifdef XP_WIN
+@@ -1182,6 +1383,7 @@ nsresult nsToolkitProfileService::Init() {
+ #endif
+ 
+   RefPtr<nsToolkitProfile> autoSelectProfile;
++  bool portableIniDirty = false;
+ 
+   unsigned int nonDevEditionProfiles = 0;
+   unsigned int c = 0;
+@@ -1217,8 +1419,21 @@ nsresult nsToolkitProfileService::Init() {
+       rv = NS_NewLocalFileWithRelativeDescriptor(mAppData, filePath,
+                                                  getter_AddRefs(rootDir));
+     } else {
+-      rv = NS_NewLocalFileWithPersistentDescriptor(filePath,
+-                                                   getter_AddRefs(rootDir));
++      // LACUNA PATCH: Expand ~/ in profiles.ini and recover stale portable IsRelative=0 entries by leaf
++      rv = nsXREDirProvider::ResolveDescriptorWithTilde(filePath,
++                                                        getter_AddRefs(rootDir));
++      // END LACUNA PATCH
++    }
++    if (!isRelative && nsXREDirProvider::IsPortableDataMode() &&
++        (filePath.IsEmpty() || filePath.First() != '~') &&
++        (NS_FAILED(rv) || !IsUsableDir(rootDir))) {
++      nsCOMPtr<nsIFile> recovered;
++      if (TryRecoverPortableProfileLeaf(rootDir, filePath,
++                                        getter_AddRefs(recovered))) {
++        rootDir = recovered;
++        rv = NS_OK;
++        portableIniDirty = true;
++      }
+     }
+     if (NS_FAILED(rv)) {
+       mIniStatus = "invalid-path";
+@@ -1275,11 +1490,19 @@ nsresult nsToolkitProfileService::Init() {
+     }
+ 
+     // Is this the default profile for this install?
++    // LACUNA PATCH: Match normalized descriptor, ~/ or stale IsRelative=0 Default= and sync profiles.ini
+     if (mUseDedicatedProfile && !mDedicatedProfile &&
+-        installProfilePath.Equals(descriptor)) {
++        DescriptorMatchesProfileOrRaw(installProfilePath, descriptor, filePath,
++                                      currentProfile)) {
+       // Found a profile for this install.
+       mDedicatedProfile = currentProfile;
++      if (!installProfilePath.Equals(descriptor)) {
++        mProfileDB.SetString(mInstallSection.get(), "Default",
++                             descriptor.get());
++        portableIniDirty = true;
++      }
+     }
++    // END LACUNA PATCH
+ 
+     if (name.EqualsLiteral(DEV_EDITION_NAME)) {
+       mDevEditionDefault = currentProfile;
+@@ -1305,6 +1528,10 @@ nsresult nsToolkitProfileService::Init() {
+     }
+   }
+ 
++  if (portableIniDirty && nsXREDirProvider::IsPortableDataMode()) {
++    (void)NS_WARN_IF(NS_FAILED(Flush()));
++  }
++
+   return NS_OK;
+ }
+ 
+@@ -1469,6 +1696,10 @@ nsToolkitProfileService::GetProfileDescriptor(nsIFile* aRootDir,
+   if (NS_SUCCEEDED(rv) && isRelative) {
+     // we use a relative descriptor
+     rv = aRootDir->GetRelativeDescriptor(mAppData, profilePath);
++  } else if (nsXREDirProvider::ShouldUsePortableTildeForProfile(aRootDir)) {
++    // LACUNA PATCH: Contract internal non-mAppData profiles inside <GREBinDir> to ~/
++    rv = nsXREDirProvider::ToPortableTildePath(aRootDir, profilePath);
++    // END LACUNA PATCH
+   } else {
+     // otherwise, a persistent descriptor
+     rv = aRootDir->GetPersistentDescriptor(profilePath);
+@@ -1664,9 +1895,18 @@ nsresult nsToolkitProfileService::SelectStartupProfile(
+         // profile is the previous default so we should either make it the
+         // default profile for this install or push the user to a new profile.
+ 
+-        bool result;
+-        rv = MaybeMakeDefaultDedicatedProfile(profile, &result);
+-        NS_ENSURE_SUCCESS(rv, rv);
++        bool result = false;
++        // LACUNA PATCH: Preserve portable profile on XRE_PROFILE_PATH first-run restart
++        if (nsXREDirProvider::IsPortableDataMode()) {
++          rv = SetDefaultProfile(profile);
++          NS_ENSURE_SUCCESS(rv, rv);
++          (void)NS_WARN_IF(NS_FAILED(Flush()));
++          result = true;
++        } else {
++          rv = MaybeMakeDefaultDedicatedProfile(profile, &result);
++          NS_ENSURE_SUCCESS(rv, rv);
++        }
++        // END LACUNA PATCH
+         if (result) {
+           mStartupReason = "restart-claimed-default"_ns;
+ 
+@@ -1981,6 +2221,174 @@ nsresult nsToolkitProfileService::SelectStartupProfile(
+     }
+   }
+ 
++  // LACUNA PATCH: Migrate existing portable profile or adopt populated profile dirs on disk
++  if (mUseDedicatedProfile && nsXREDirProvider::IsPortableDataMode() &&
++      (mIsFirstRun || !mDedicatedProfile ||
++       !IsUsableProfileDir(mDedicatedProfile))) {
++    if (!mStartWithLast) {
++      return NS_ERROR_SHOW_PROFILE_MANAGER;
++    }
++
++    RefPtr<nsToolkitProfile> migratedProfile;
++    nsCString matchedInstallSection;
++    if (!mProfiles.isEmpty()) {
++      nsTArray<nsCString> installs = GetKnownInstalls();
++      nsTArray<RefPtr<nsToolkitProfile>> installTargets;
++      nsTArray<nsCString> installTargetSections;
++
++      for (const nsCString& installSec : installs) {
++        nsCString installDefaultDesc;
++        if (NS_FAILED(mProfileDB.GetString(installSec.get(), "Default",
++                                           installDefaultDesc)) ||
++            installDefaultDesc.IsEmpty()) {
++          continue;
++        }
++        nsCString desc;
++        for (RefPtr<nsToolkitProfile> profile : mProfiles) {
++          GetProfileDescriptor(profile, nullptr, desc);
++          if (IsUsableProfileDir(profile) &&
++              DescriptorMatchesProfileOrRaw(installDefaultDesc, desc, ""_ns,
++                                            profile)) {
++            bool alreadyTracked = false;
++            for (const RefPtr<nsToolkitProfile>& existing : installTargets) {
++              if (existing == profile) {
++                alreadyTracked = true;
++                break;
++              }
++            }
++            if (!alreadyTracked) {
++              installTargets.AppendElement(profile);
++              installTargetSections.AppendElement(installSec);
++            }
++            break;
++          }
++        }
++      }
++
++      if (installTargets.Length() == 1) {
++        migratedProfile = installTargets[0];
++        matchedInstallSection = installTargetSections[0];
++      } else {
++        RefPtr<nsToolkitProfile> fallback =
++            mUseDevEditionProfile ? mDevEditionDefault : mNormalDefault;
++        if (IsUsableProfileDir(fallback)) {
++          migratedProfile = fallback;
++          for (size_t i = 0; i < installTargets.Length(); ++i) {
++            if (installTargets[i] == fallback) {
++              matchedInstallSection = installTargetSections[i];
++              break;
++            }
++          }
++        }
++      }
++    }
++
++    if (migratedProfile) {
++      if (!matchedInstallSection.IsEmpty()) {
++        nsTArray<UniquePtr<KeyValue>> strings =
++            GetSectionStrings(&mProfileDB, matchedInstallSection.get());
++        for (const auto& kv : strings) {
++          mProfileDB.SetString(mInstallSection.get(), kv->key.get(),
++                               kv->value.get());
++        }
++        nsCString syncedDesc;
++        if (NS_SUCCEEDED(GetProfileDescriptor(migratedProfile, nullptr, syncedDesc))) {
++          mProfileDB.SetString(mInstallSection.get(), "Default",
++                               syncedDesc.get());
++        }
++        mProfileDB.SetString(mInstallSection.get(), "Locked", "1");
++        mDedicatedProfile = migratedProfile;
++      } else {
++        SetDefaultProfile(migratedProfile);
++      }
++      mIsFirstRun = false;
++      (void)NS_WARN_IF(NS_FAILED(Flush()));
++    } else {
++      // Pre-scan <ProfilesRootDir> on disk for populated profile subdirectories
++      // before SaltProfileName()/CreateDefaultProfile() creates a duplicate.
++      nsCOMPtr<nsIFile> profilesRoot;
++      if (NS_SUCCEEDED(gDirServiceProvider->GetUserProfilesRootDir(
++              getter_AddRefs(profilesRoot))) &&
++          IsUsableDir(profilesRoot)) {
++        nsCOMPtr<nsIDirectoryEnumerator> dirEnum;
++        if (NS_SUCCEEDED(profilesRoot->GetDirectoryEntries(
++                getter_AddRefs(dirEnum)))) {
++          RefPtr<nsToolkitProfile> bestProfile;
++          int bestTier = -1;
++          PRTime bestMtime = -1;
++          nsCString bestLeaf;
++          bool adoptedAny = false;
++
++          bool hasMore = false;
++          while (NS_SUCCEEDED(dirEnum->HasMoreElements(&hasMore)) && hasMore) {
++            nsCOMPtr<nsISupports> item;
++            if (NS_FAILED(dirEnum->GetNext(getter_AddRefs(item))) || !item) {
++              continue;
++            }
++            nsCOMPtr<nsIFile> entry = do_QueryInterface(item);
++            if (!entry) {
++              continue;
++            }
++            nsAutoString leafU16;
++            if (NS_FAILED(entry->GetLeafName(leafU16)) ||
++                ShouldSkipDiskScanSubdir(leafU16) ||
++                !IsPopulatedProfileDir(entry)) {
++              continue;
++            }
++            RefPtr<nsToolkitProfile> prof;
++            GetProfileByDir(entry, nullptr, getter_AddRefs(prof));
++            nsAutoCString leaf = NS_ConvertUTF16toUTF8(leafU16);
++            if (!prof) {
++              nsCString friendlyName = DeriveProfileNameFromLeaf(leaf);
++              if (NS_SUCCEEDED(CreateUniqueProfile(entry, friendlyName,
++                                                   "disk-scan"_ns,
++                                                   getter_AddRefs(prof))) &&
++                  prof) {
++                adoptedAny = true;
++              }
++            }
++            if (!prof) {
++              continue;
++            }
++            int tier = GetProfileScanTier(leaf, mUpdateChannel);
++            PRTime mtime = GetProfileScanMtime(entry);
++            bool better = !bestProfile || (tier > bestTier) ||
++                          (tier == bestTier && mtime > bestMtime) ||
++                          (tier == bestTier && mtime == bestMtime &&
++                           leaf < bestLeaf);
++            if (better) {
++              bestProfile = prof;
++              bestTier = tier;
++              bestMtime = mtime;
++              bestLeaf = leaf;
++            }
++          }
++
++          if (bestProfile) {
++            SetDefaultProfile(bestProfile);
++            if (!mNormalDefault && !mUseDevEditionProfile) {
++              SetNormalDefault(bestProfile);
++            }
++            mIsFirstRun = false;
++            (void)NS_WARN_IF(NS_FAILED(Flush()));
++          } else if (adoptedAny) {
++            (void)NS_WARN_IF(NS_FAILED(Flush()));
++          }
++        }
++      }
++
++      if (!mDedicatedProfile || !IsUsableProfileDir(mDedicatedProfile)) {
++        nsCString currentInstallDefault;
++        if (NS_SUCCEEDED(mProfileDB.GetString(mInstallSection.get(), "Default",
++                                              currentInstallDefault)) &&
++            !currentInstallDefault.IsEmpty()) {
++          mIsFirstRun = true;
 +        }
 +      }
 +    }
 +  }
 +  // END LACUNA PATCH
 +
+   // If this is a first run then create a new profile.
+   if (mIsFirstRun) {
+     // If we're configured to always show the profile manager then don't create
+diff --git a/toolkit/xre/nsAppRunner.cpp b/toolkit/xre/nsAppRunner.cpp
+index 6153d33b8e9..84768ea787a 100644
+--- a/toolkit/xre/nsAppRunner.cpp
++++ b/toolkit/xre/nsAppRunner.cpp
+@@ -3697,9 +3697,13 @@ static bool CheckCompatibility(nsIFile* aProfileDir, const nsCString& aVersion,
+                                const nsCString& aOSABI, nsIFile* aXULRunnerDir,
+                                nsIFile* aAppDir, nsIFile* aFlagFile,
+                                bool* aCachesOK, bool* aIsDowngrade,
+-                               nsCString& aLastVersion) {
++                               nsCString& aLastVersion,
++                               bool* aNeedsTildeRewrite = nullptr) {
+   *aCachesOK = false;
+   *aIsDowngrade = false;
++  if (aNeedsTildeRewrite) {
++    *aNeedsTildeRewrite = false;
++  }
+   gLastAppVersion.SetIsVoid(true);
+   gLastAppBuildID.SetIsVoid(true);
+   gProfileEncryptedDatabases = false;
+@@ -3747,22 +3751,30 @@ static bool CheckCompatibility(nsIFile* aProfileDir, const nsCString& aVersion,
+   rv = parser.GetString("Compatibility", "LastOSABI", buf);
+   if (NS_FAILED(rv) || !aOSABI.Equals(buf)) return false;
+ 
+-  rv = parser.GetString("Compatibility", "LastPlatformDir", buf);
++  nsAutoCString lastPlatformStr;
++  rv = parser.GetString("Compatibility", "LastPlatformDir", lastPlatformStr);
+   if (NS_FAILED(rv)) return false;
+ 
+   nsCOMPtr<nsIFile> lf;
+-  rv = NS_NewLocalFileWithPersistentDescriptor(buf, getter_AddRefs(lf));
++  // LACUNA PATCH: Expand portable ~/ prefix in compatibility.ini LastPlatformDir
++  rv = nsXREDirProvider::ResolveDescriptorWithTilde(lastPlatformStr,
++                                                    getter_AddRefs(lf));
++  // END LACUNA PATCH
+   if (NS_FAILED(rv)) return false;
+ 
+   bool eq;
+   rv = lf->Equals(aXULRunnerDir, &eq);
+   if (NS_FAILED(rv) || !eq) return false;
+ 
++  nsAutoCString lastAppStr;
+   if (aAppDir) {
+-    rv = parser.GetString("Compatibility", "LastAppDir", buf);
++    rv = parser.GetString("Compatibility", "LastAppDir", lastAppStr);
+     if (NS_FAILED(rv)) return false;
+ 
+-    rv = NS_NewLocalFileWithPersistentDescriptor(buf, getter_AddRefs(lf));
++    // LACUNA PATCH: Expand portable ~/ prefix in compatibility.ini LastAppDir
++    rv = nsXREDirProvider::ResolveDescriptorWithTilde(lastAppStr,
++                                                      getter_AddRefs(lf));
++    // END LACUNA PATCH
+     if (NS_FAILED(rv)) return false;
+ 
+     rv = lf->Equals(aAppDir, &eq);
+@@ -3779,6 +3791,20 @@ static bool CheckCompatibility(nsIFile* aProfileDir, const nsCString& aVersion,
+     *aCachesOK = false;
+   }
+ 
++  // LACUNA PATCH: Silently migrate legacy portable absolute compatibility.ini paths to ~/
++  if (aNeedsTildeRewrite &&
++      nsXREDirProvider::ShouldUsePortableTildeForProfile(aProfileDir)) {
++    nsCOMPtr<nsIFile> anchor = nsXREDirProvider::GetPortableAnchorDir();
++    bool platformNeedsTilde =
++        !StringBeginsWith(lastPlatformStr, "~/"_ns) &&
++        nsXREDirProvider::EqualOrContains(anchor, aXULRunnerDir);
++    bool appNeedsTilde =
++        aAppDir && !StringBeginsWith(lastAppStr, "~/"_ns) &&
++        nsXREDirProvider::EqualOrContains(anchor, aAppDir);
++    *aNeedsTildeRewrite = platformNeedsTilde || appNeedsTilde;
++  }
++  // END LACUNA PATCH
++
+   return true;
+ }
+ 
+@@ -3804,11 +3830,25 @@ static void WriteVersion(nsIFile* aProfileDir, const nsCString& aVersion,
+   if (!file) return;
+   file->AppendNative(FILE_COMPATIBILITY_INFO);
+ 
++  // LACUNA PATCH: Write portable ~/ prefix in compatibility.ini only when profileDir is inside <GREBinDir>
++  const bool usePortableTilde =
++      nsXREDirProvider::ShouldUsePortableTildeForProfile(aProfileDir);
+   nsAutoCString platformDir;
+-  (void)aXULRunnerDir->GetPersistentDescriptor(platformDir);
++  if (usePortableTilde) {
++    (void)nsXREDirProvider::ToPortableTildePath(aXULRunnerDir, platformDir);
++  } else {
++    (void)aXULRunnerDir->GetPersistentDescriptor(platformDir);
++  }
+ 
+   nsAutoCString appDir;
+-  if (aAppDir) (void)aAppDir->GetPersistentDescriptor(appDir);
++  if (aAppDir) {
++    if (usePortableTilde) {
++      (void)nsXREDirProvider::ToPortableTildePath(aAppDir, appDir);
++    } else {
++      (void)aAppDir->GetPersistentDescriptor(appDir);
++    }
++  }
++  // END LACUNA PATCH
+ 
+   PRFileDesc* fd;
+   nsresult rv = file->OpenNSPRFileDesc(PR_WRONLY | PR_CREATE_FILE | PR_TRUNCATE,
+@@ -5617,9 +5657,10 @@ int XREMain::XRE_mainStartup(bool* aExitFlag,
+   bool cachesOK;
+   bool isDowngrade;
+   nsCString lastVersion;
++  bool needsTildeRewrite = false;
+   bool versionOK = CheckCompatibility(
+       mProfD, version, osABI, mDirProvider.GetGREDir(), mAppData->directory,
+-      flagFile, &cachesOK, &isDowngrade, lastVersion);
++      flagFile, &cachesOK, &isDowngrade, lastVersion, &needsTildeRewrite);
+ 
+   MOZ_RELEASE_ASSERT(!cachesOK || lastVersion.Equals(version),
+                      "Caches cannot be good if the version has changed.");
+@@ -5734,6 +5775,11 @@ int XREMain::XRE_mainStartup(bool* aExitFlag,
+     // or the attempt to invalidate the caches this time failed.
+     WriteVersion(mProfD, version, osABI, mDirProvider.GetGREDir(),
+                  mAppData->directory, gSafeMode || !startupCacheValid);
++  } else if (needsTildeRewrite) {
++    // LACUNA PATCH: Silently contract legacy compatibility.ini paths to ~/ without invalidating caches
++    WriteVersion(mProfD, version, osABI, mDirProvider.GetGREDir(),
++                 mAppData->directory, false);
++    // END LACUNA PATCH
+   }
+ 
+   if (!startupCacheValid) StartupCache::IgnoreDiskCache();
+diff --git a/toolkit/xre/nsXREDirProvider.cpp b/toolkit/xre/nsXREDirProvider.cpp
+index fea288aa5b6..e8deb95234d 100644
+--- a/toolkit/xre/nsXREDirProvider.cpp
++++ b/toolkit/xre/nsXREDirProvider.cpp
+@@ -842,9 +842,184 @@ static nsresult HashInstallPath(nsAString& aInstallPath, nsAString& aPathHash) {
+ /**
+  * Gets a hash of the installation directory.
+  */
++// LACUNA PATCH: Resolve/create portable data/ directory when MOZ_APP_DATA is unset
++bool nsXREDirProvider::ResolvePortableDataDir(nsIFile** aOutDir) {
++  const char* appDataEnv = PR_GetEnv("MOZ_APP_DATA");
++  if (appDataEnv && *appDataEnv) {
++    return false;
++  }
++  if (!gDirServiceProvider || !gDirServiceProvider->GetGREBinDir()) {
++    return false;
++  }
++  nsCOMPtr<nsIFile> portableDir;
++  if (NS_FAILED(gDirServiceProvider->GetGREBinDir()->Clone(
++          getter_AddRefs(portableDir)))) {
++    return false;
++  }
++  if (NS_FAILED(portableDir->Append(u"data"_ns))) {
++    return false;
++  }
++  bool exists = false;
++  if (NS_SUCCEEDED(portableDir->Exists(&exists)) && exists) {
++    bool isDir = false;
++    if (NS_FAILED(portableDir->IsDirectory(&isDir)) || !isDir) {
++      return false;
++    }
++    if (aOutDir) {
++      portableDir.forget(aOutDir);
++    }
++    return true;
++  }
++  nsresult rv = portableDir->Create(nsIFile::DIRECTORY_TYPE, 0700);
++  if (rv == NS_ERROR_FILE_ALREADY_EXISTS) {
++    bool isDir = false;
++    if (NS_FAILED(portableDir->IsDirectory(&isDir)) || !isDir) {
++      return false;
++    }
++    rv = NS_OK;
++  }
++  if (NS_SUCCEEDED(rv)) {
++    if (aOutDir) {
++      portableDir.forget(aOutDir);
++    }
++    return true;
++  }
++  return false;
++}
++
++bool nsXREDirProvider::IsPortableDataMode() {
++  return ResolvePortableDataDir(nullptr);
++}
++
++static bool IsValidPortableSubpath(const nsACString& aSubpath) {
++  if (aSubpath.IsEmpty() || aSubpath.FindChar('\\') != kNotFound ||
++      aSubpath.First() == '/') {
++    return false;
++  }
++  const char* cur = aSubpath.BeginReading();
++  const char* end = aSubpath.EndReading();
++  while (cur < end) {
++    const char* slash = cur;
++    while (slash < end && *slash != '/') {
++      ++slash;
++    }
++    size_t segLen = static_cast<size_t>(slash - cur);
++    if (segLen == 0 || (segLen == 1 && cur[0] == '.') ||
++        (segLen == 2 && cur[0] == '.' && cur[1] == '.')) {
++      return false;
++    }
++    if (slash == end) {
++      break;
++    }
++    cur = slash + 1;
++    if (cur == end) {
++      return false;
++    }
++  }
++  return true;
++}
++
++already_AddRefed<nsIFile> nsXREDirProvider::GetPortableAnchorDir() {
++  nsCOMPtr<nsIFile> anchor;
++  if (gDirServiceProvider && gDirServiceProvider->GetGREBinDir()) {
++    if (NS_SUCCEEDED(gDirServiceProvider->GetGREBinDir()->Clone(
++            getter_AddRefs(anchor)))) {
++      return anchor.forget();
++    }
++  }
++  (void)NS_GetSpecialDirectory(NS_GRE_BIN_DIR, getter_AddRefs(anchor));
++  return anchor.forget();
++}
++
++bool nsXREDirProvider::EqualOrContains(nsIFile* aBase, nsIFile* aTarget) {
++  if (!aBase || !aTarget) {
++    return false;
++  }
++  bool eq = false;
++  if (NS_SUCCEEDED(aBase->Equals(aTarget, &eq)) && eq) {
++    return true;
++  }
++  bool inside = false;
++  return NS_SUCCEEDED(aBase->Contains(aTarget, &inside)) && inside;
++}
++
++nsresult nsXREDirProvider::ToPortableTildePath(nsIFile* aTarget,
++                                               nsACString& aOut) {
++  if (!aTarget) {
++    return NS_ERROR_INVALID_ARG;
++  }
++  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
++  if (anchor) {
++    bool eq = false;
++    if (NS_SUCCEEDED(anchor->Equals(aTarget, &eq)) && eq) {
++      aOut.AssignLiteral("~/");
++      return NS_OK;
++    }
++    bool inside = false;
++    if (NS_SUCCEEDED(anchor->Contains(aTarget, &inside)) && inside) {
++      nsAutoCString rel;
++      if (NS_SUCCEEDED(aTarget->GetRelativeDescriptor(anchor, rel)) &&
++          IsValidPortableSubpath(rel)) {
++        aOut.AssignLiteral("~/");
++        aOut.Append(rel);
++        return NS_OK;
++      }
++    }
++  }
++  return aTarget->GetPersistentDescriptor(aOut);
++}
++
++nsresult nsXREDirProvider::FromPortableTildePath(const nsACString& aInput,
++                                                 nsIFile** aOut) {
++  if (!aOut) {
++    return NS_ERROR_INVALID_ARG;
++  }
++  *aOut = nullptr;
++  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
++  if (!anchor) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  if (aInput.EqualsLiteral("~/")) {
++    return anchor->Clone(aOut);
++  }
++  if (!StringBeginsWith(aInput, "~/"_ns)) {
++    return NS_ERROR_FILE_UNRECOGNIZED_PATH;
++  }
++  nsAutoCString sub(Substring(aInput, 2));
++  if (!IsValidPortableSubpath(sub)) {
++    return NS_ERROR_FILE_UNRECOGNIZED_PATH;
++  }
++  return NS_NewLocalFileWithRelativeDescriptor(anchor, sub, aOut);
++}
++
++nsresult nsXREDirProvider::ResolveDescriptorWithTilde(const nsACString& aInput,
++                                                      nsIFile** aOut) {
++  if (!aOut) {
++    return NS_ERROR_INVALID_ARG;
++  }
++  if (!aInput.IsEmpty() && aInput.First() == '~') {
++    return FromPortableTildePath(aInput, aOut);
++  }
++  return NS_NewLocalFileWithPersistentDescriptor(aInput, aOut);
++}
++
++bool nsXREDirProvider::ShouldUsePortableTildeForProfile(nsIFile* aProfileDir) {
++  if (!IsPortableDataMode() || !aProfileDir) {
++    return false;
++  }
++  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
++  return EqualOrContains(anchor, aProfileDir);
++}
++// END LACUNA PATCH
++
+ nsresult nsXREDirProvider::GetInstallHash(nsAString& aPathHash) {
+   nsAutoString stringToHash;
+ 
++  // LACUNA PATCH: Use fixed Lacuna portable identifier so moving folder preserves profiles.ini
++  if (IsPortableDataMode()) {
++    stringToHash = u"lacuna-portable"_ns;
++  } else
++  // END LACUNA PATCH
+ #ifdef XP_WIN
+   if (mozilla::widget::WinUtils::HasPackageIdentity()) {
+     // For packages, the install path includes the version number, so it isn't
+@@ -1110,6 +1285,18 @@ nsresult nsXREDirProvider::GetUserDataDirectoryHome(nsIFile** aFile,
+   // Copied from nsAppFileLocationProvider (more or less)
+   nsCOMPtr<nsIFile> localDir;
+ 
++  // LACUNA PATCH: Portable mode - check for data/ folder next to executable (respecting MOZ_APP_DATA)
++  nsCOMPtr<nsIFile> portableDir;
++  if (ResolvePortableDataDir(getter_AddRefs(portableDir))) {
++    nsString path;
++    portableDir->GetPath(path);
++    printf("[LACUNA] Portable mode: Using data/ directory at %s\n",
++           NS_ConvertUTF16toUTF8(path).get());
++    portableDir.forget(aFile);
++    return NS_OK;
++  }
++  // END LACUNA PATCH
++
    if (aLocal && gDataDirHomeLocal) {
      return gDataDirHomeLocal->Clone(aFile);
    }
+@@ -1594,49 +1781,57 @@ nsresult nsXREDirProvider::AppendProfilePath(nsIFile* aFile, bool aLocal) {
+   rv = aFile->AppendNative(nsDependentCString("mozilla"));
+   NS_ENSURE_SUCCESS(rv, rv);
+ #elif defined(XP_UNIX)
+-  nsAutoCString folder;
+-  // Make it hidden (by starting with "."), except when local (the
+-  // profile is already under ~/.cache or XDG_CACHE_HOME).
+-  if (!aLocal
+-#  if defined(MOZ_WIDGET_GTK)
+-      && (IsForceLegacyHome() || LegacyHomeExists(nullptr))
+-#  endif
+-  ) {
+-    folder.Assign('.');
+-  }
+-
+-  if (!profile.IsEmpty()) {
+-    // Skip any leading path characters
+-    const char* profileStart = profile.get();
+-    while (*profileStart == '/' || *profileStart == '\\') profileStart++;
+-
+-    // On the off chance that someone wanted their folder to be hidden don't
+-    // let it become ".."
+-    if (*profileStart == '.' && !aLocal) profileStart++;
+-
+-    folder.Append(profileStart);
+-    ToLowerCase(folder);
+-
+-    rv = AppendProfileString(aFile, folder.get());
+-  } else {
++  auto appendUnixProfileSegment = [&](nsIFile* aDest, bool aUseDotPrefix) -> nsresult {
++    nsAutoCString folder;
++    if (aUseDotPrefix) {
++      folder.Assign('.');
++    }
++    if (!profile.IsEmpty()) {
++      const char* profileStart = profile.get();
++      while (*profileStart == '/' || *profileStart == '\\') profileStart++;
++      if (*profileStart == '.' && !aLocal) profileStart++;
++      folder.Append(profileStart);
++      ToLowerCase(folder);
++      return AppendProfileString(aDest, folder.get());
++    }
+     if (!vendor.IsEmpty()) {
+       folder.Append(vendor);
+       ToLowerCase(folder);
+-
+-      rv = aFile->AppendNative(folder);
+-      NS_ENSURE_SUCCESS(rv, rv);
+-
++      nsresult appendRv = aDest->AppendNative(folder);
++      NS_ENSURE_SUCCESS(appendRv, appendRv);
+       folder.Truncate();
+     }
+-
+-    // This can be the case in tests.
+     if (!appName.IsEmpty()) {
+       folder.Append(appName);
+       ToLowerCase(folder);
+-
+-      rv = aFile->AppendNative(folder);
++      nsresult appendRv = aDest->AppendNative(folder);
++      NS_ENSURE_SUCCESS(appendRv, appendRv);
++    }
++    return NS_OK;
++  };
++
++  bool useDotPrefix = false;
++  if (!aLocal) {
++    // LACUNA PATCH: Decouple Linux portable data/ layout from host ~/.mozilla while reusing existing .lacuna
++    if (IsPortableDataMode()) {
++      nsCOMPtr<nsIFile> legacyProbe;
++      if (NS_SUCCEEDED(aFile->Clone(getter_AddRefs(legacyProbe))) &&
++          NS_SUCCEEDED(appendUnixProfileSegment(legacyProbe, true))) {
++        bool exists = false;
++        bool isDir = false;
++        useDotPrefix = NS_SUCCEEDED(legacyProbe->Exists(&exists)) && exists &&
++                       NS_SUCCEEDED(legacyProbe->IsDirectory(&isDir)) && isDir;
++      }
++    } else
++    // END LACUNA PATCH
++#  if defined(MOZ_WIDGET_GTK)
++    if (IsForceLegacyHome() || LegacyHomeExists(nullptr))
++#  endif
++    {
++      useDotPrefix = true;
+     }
+   }
++  rv = appendUnixProfileSegment(aFile, useDotPrefix);
+   NS_ENSURE_SUCCESS(rv, rv);
+ 
+ #else
+diff --git a/toolkit/xre/nsXREDirProvider.h b/toolkit/xre/nsXREDirProvider.h
+index 6c7e1990d3b..5c9a3e98503 100644
+--- a/toolkit/xre/nsXREDirProvider.h
++++ b/toolkit/xre/nsXREDirProvider.h
+@@ -52,6 +52,19 @@ class nsXREDirProvider final : public nsIDirectoryServiceProvider2,
+ 
+   nsresult GetLegacyInstallHash(nsAString& aPathHash);
+ 
++  // LACUNA PATCH: Portable mode identity, directory, & ~/ equivalence helpers
++  static bool ResolvePortableDataDir(nsIFile** aOutDir = nullptr);
++  static bool IsPortableDataMode();
++  static already_AddRefed<nsIFile> GetPortableAnchorDir();
++  static bool EqualOrContains(nsIFile* aBase, nsIFile* aTarget);
++  static nsresult ToPortableTildePath(nsIFile* aTarget, nsACString& aOut);
++  static nsresult FromPortableTildePath(const nsACString& aInput,
++                                        nsIFile** aOut);
++  static nsresult ResolveDescriptorWithTilde(const nsACString& aInput,
++                                             nsIFile** aOut);
++  static bool ShouldUsePortableTildeForProfile(nsIFile* aProfileDir);
++  // END LACUNA PATCH
++
+   nsresult SetProfile(nsIFile* aProfileDir, nsIFile* aProfileLocalDir);
+ 
+   void InitializeUserPrefs();

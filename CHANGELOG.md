@@ -2,6 +2,18 @@
 
 All notable changes to Lacuna are documented here.
 
+## [153.8.0-l3] - 2026-12-08
+
+### Portable Mode & Seamless Upgrade
+- **Portable `.ini` & cache/JSON `~/` equivalence (`201-portable`):** Updated `nsXREDirProvider::{GetPortableAnchorDir,EqualOrContains,ToPortableTildePath,FromPortableTildePath,ResolveDescriptorWithTilde,ShouldUsePortableTildeForProfile}` (`~/` = `<GREBinDir>` when `!MOZ_APP_DATA && IsPortableDataMode()` and profile lives inside `<GREBinDir>`, leaving `--profile /ext/...` and cross-drive targets untouched as absolute paths), paired with fixed `"lacuna-portable"` install hash (preserving path-based `MultiInstanceLock` isolation), Linux `$HOME/.mozilla` decoupling (with `!aLocal` `.lacuna` compat), `nsToolkitProfileService` leaf/cross-OS/case recovery & deterministic disk pre-scan, `compatibility.ini` `~/` contraction (`aNeedsTildeRewrite` without `InvalidateQuotaCache()`), unified `NS_GetSpecialDirectory` lookup in `AddonManagerStartup::Addon::FullPath()`, and `patch.portable.cache_tilde.enabled` (default `true`) across `Extension.sys.mjs`, `ExtensionCommon.sys.mjs`, `XPIProvider.sys.mjs`, and `XPIDatabase.sys.mjs` so `webext.sc.lz4`, `addonStartup.json.lz4`, and `extensions.json` contract/expand `~/` / `jar:~/` paths & URIs seamlessly across directory moves.
+- **Default-branch preference layering (`100-custom` / `102-browser` / `103-build`):** Replaced one-time `prefs-template.js` -> `prefs.js` copying (`103-preferences.patch` retired) with Firefox native descending-ASCII `browser/defaults/preferences/00-lacuna.js` (`pref(...)`, Option A exemption for the 7 FxA/Sync URLs so UI opt-in & reset recover upstream defaults), paired with `LacunaPrefsMigration.sys.mjs` (`MIGRATION_VERSION = 2`) running at `"profile-do-change"` in `BrowserGlue` to clean redundant `l0–l2` `user_pref` entries and retired `"https://%.invalid"` overrides while preserving explicit user customizations.
+- **Bundled extension upgrade & policy fix (`112-extensions` / `200-ui`):** Captured `buildIdChanged` prior to `XPIStates.scanForChanges()` in `XPIProvider.sys.mjs` so same-ESR upgrades refresh bundled `distribution/extensions/*.xpi` when newer without re-installing user-removed add-ons; updated bundled `containTAB` to `0.3.1` (`containtab@woolkingx.local`) and updated `distribution/policies.json` `ExtensionSettings` from `"normal_installed"` to `"allowed"` with `"default_area": "navbar"` so both `containTAB` and `uBlock Origin` pin directly to the toolbar by default without AMO fallback requests.
+
+### Remote Settings, UI & Runtime Stability
+- **Switch-tree Remote Settings isolation (`103-build` / `134-services` / `141-third_party` / `142-toolkit`):** Retired `"https://%.invalid"` URL poisoning and `134-remotesettings-prefs.json` (`141-remote-settings.patch`, `142-rust-remote-settings.patch`, `134-utils.patch`, `134-services-fallback.patch`, `142-content-relevancy.patch`). Added `RelaxedAtomicBool` `StaticPrefs` (`patch.services.settings.{enabled,attachments_enabled}`) bridged via `GkRust_Init()` (`AtomicUsize` callbacks) to Rust `remote_settings` (short-circuiting HTTP/attachments/SQLite before network or DB creation with `Error::DisabledError`), added `Utils.fetch()` external rejection & `maybeSync()` guard in JS, deferred `RustRelevancyStoreManager` creation in `ContentRelevancyManager.sys.mjs`, and added a runtime `patch.services.settings.enabled` observer for clean `true -> false` opt-in without wiping local dumps.
+- **Hierarchical settings pane & maintenance buttons (`200-ui`):** Updated `about:preferences#lacuna` (`generate_pane.py`) with indented parent/child trees (`45` preference controls across `12` sections including `Portable Mode`), inverse cross-module FxAccounts/Sync linkage with 7-URL `clearUserPref` Option A restoration, one-way `feature -> *.hide` category sync, and top **Sync / Clean Legacy Overrides** and **Reset All Lacuna Settings** buttons.
+- **Runtime console error guards (`134-services` / `102-browser` / `112-extensions` / `142-toolkit`):** Added `patch.services.fxaccounts.enabled`, `patch.browser.fxaccounts.guard.enabled`, `patch.toolkit.fxa_callers.guard.enabled`, `patch.browser.canvas_prompt.guard.enabled`, `patch.browser.actors.favicon_scheme_guard.enabled`, `patch.browser.ext_browser.window_guard.enabled`, `patch.toolkit.rfp_loadcontext_guard.enabled`, `patch.extensions.closed_conduit_guard.enabled`, and `patch.extensions.top_non_pb_window_guard.enabled` (`&&` conjunct / expected-value guard contracts).
+
 ## [153.8.0-l2] - 2026-12-05
 
 ### UI
@@ -23,7 +35,7 @@ All notable changes to Lacuna are documented here.
 
 ### Patches & Prefs
 - Fixed `AboutNewTab.sys.mjs` hanging on `NimbusFeatures.newtabTrainhop.ready()` when Normandy/Nimbus is disabled (`102-newtab.patch`), restoring `about:newtab` rendering and `about:preferences#home` settings.
-- Hardened ESR 153 privacy prefs (461 prefs, 28 `patch.*` toggles) with offline-only `policies.json`.
+- Hardened ESR 153 privacy prefs (461 JSON pref entries, 28 `patch.*` toggles; +3 `patch.ui.preferences.*.hide` switches in `l1` = 464 JSON entries / 451 unique pref keys / 31 `patch.*` toggles) with offline-only `policies.json`.
 
 ## [1.0.1] - 2026-04-16
 

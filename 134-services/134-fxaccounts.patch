@@ -1,0 +1,144 @@
+diff --git a/services/fxaccounts/FxAccountsConfig.sys.mjs b/services/fxaccounts/FxAccountsConfig.sys.mjs
+index a62e4d5e28e..47d383f126d 100644
+--- a/services/fxaccounts/FxAccountsConfig.sys.mjs
++++ b/services/fxaccounts/FxAccountsConfig.sys.mjs
+@@ -54,6 +54,15 @@ const CONFIG_PREFS = [
+ const SYNC_PARAM = "sync";
+ 
+ export var FxAccountsConfig = {
++  // LACUNA PATCH: Unified FxAccounts disable check (patch switch || native switch)
++  _isFxAccountsDisabled() {
++    return (
++      Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++      !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false)
++    );
++  },
++  // END LACUNA PATCH
++
+   async promiseEmailURI(email, entrypoint, extraParams = {}) {
+     return this._buildURL("", {
+       includeAuthParams: true,
+@@ -107,6 +116,11 @@ export var FxAccountsConfig = {
+   },
+ 
+   async promiseSetPasswordURI(entrypoint, extraParams = {}) {
++    // LACUNA PATCH: Short-circuit before _getAuthParams() when FxAccounts is disabled
++    if (this._isFxAccountsDisabled()) {
++      return null;
++    }
++    // END LACUNA PATCH
+     const authParams = await this._getAuthParams();
+     return this._buildURL("post_verify/third_party_auth/set_password", {
+       extraParams: {
+@@ -159,7 +173,15 @@ export var FxAccountsConfig = {
+       addAccountIdentifiers = false,
+     }
+   ) {
++    // LACUNA PATCH: Guard disabled state before ensureConfigured() and empty ROOT_URL after
++    if (this._isFxAccountsDisabled()) {
++      return null;
++    }
+     await this.ensureConfigured();
++    if (!lazy.ROOT_URL) {
++      return null;
++    }
++    // END LACUNA PATCH
+     const url = new URL(path, lazy.ROOT_URL);
+     this.ensureHTTPS(url.protocol);
+     const authParams = includeAuthParams ? await this._getAuthParams() : {};
+@@ -197,6 +219,11 @@ export var FxAccountsConfig = {
+   },
+ 
+   resetConfigURLs() {
++    // LACUNA PATCH: Preserve cleared endpoints when FxAccounts is disabled
++    if (this._isFxAccountsDisabled()) {
++      return;
++    }
++    // END LACUNA PATCH
+     // We unconditionally reset all the prefs, which will point them at prod. If the autoconfig URL is not set,
+     // these will be used next sign in. If the autoconfig pref *is* set then as we start the signin flow we
+     // will reconfigure all the prefs we just restored to whereever that autoconfig pref points now.
+@@ -227,6 +254,11 @@ export var FxAccountsConfig = {
+   },
+ 
+   async ensureConfigured() {
++    // LACUNA PATCH: Do not probe signed-in state or fetch autoconfig when FxAccounts is disabled
++    if (this._isFxAccountsDisabled()) {
++      return;
++    }
++    // END LACUNA PATCH
+     // We don't want to update any configuration if we are already signed in,
+     // or in the process of signing in.
+     let isSignedIn = !!(await this.getSignedInUser());
+@@ -266,11 +298,19 @@ export var FxAccountsConfig = {
+   // This is only done before sign-in and sign-up, and even then only if the
+   // `identity.fxaccounts.autoconfig.uri` preference is set.
+   async updateConfigURLs() {
++    // LACUNA PATCH: Do not fetch or overwrite prefs when FxAccounts is disabled or config missing
++    if (this._isFxAccountsDisabled()) {
++      return;
++    }
+     let rootURL = this.getAutoConfigURL();
+     if (!rootURL) {
+       return;
+     }
+     const config = await this.fetchConfigDocument(rootURL);
++    if (!config) {
++      return;
++    }
++    // END LACUNA PATCH
+     try {
+       // Update the prefs directly specified by the config.
+       let authServerBase = config.auth_server_base_url;
+@@ -320,9 +360,17 @@ export var FxAccountsConfig = {
+   // Read expected client configuration from the fxa auth server
+   // (or from the provided rootURL, if present) and return it as an object.
+   async fetchConfigDocument(rootURL = null) {
++    // LACUNA PATCH: Guard disabled state and empty rootURL before RESTRequest
++    if (this._isFxAccountsDisabled()) {
++      return null;
++    }
+     if (!rootURL) {
+       rootURL = lazy.ROOT_URL;
+     }
++    if (!rootURL) {
++      return null;
++    }
++    // END LACUNA PATCH
+     let configURL = rootURL + "/.well-known/fxa-client-configuration";
+     let request = new RESTRequest(configURL);
+     request.setHeader("Accept", "application/json");
+diff --git a/services/fxaccounts/FxAccountsPairing.sys.mjs b/services/fxaccounts/FxAccountsPairing.sys.mjs
+index 5f84af03e5d..fc951e8bbce 100644
+--- a/services/fxaccounts/FxAccountsPairing.sys.mjs
++++ b/services/fxaccounts/FxAccountsPairing.sys.mjs
+@@ -188,6 +188,17 @@ export class FxAccountsPairingFlow {
+ 
+     const contentPairingURI = await fxaConfig.promisePairingURI();
+     const wsUri = Services.urlFormatter.formatURLPref(PREF_REMOTE_PAIRING_URI);
++    // LACUNA PATCH: Abort pairing flow before opening WebSocket when FxAccounts/pairing disabled or URI missing
++    if (
++      Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++      !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false) ||
++      !Services.prefs.getBoolPref("identity.fxaccounts.pairing.enabled", false) ||
++      !contentPairingURI ||
++      !wsUri
++    ) {
++      return null;
++    }
++    // END LACUNA PATCH
+     const pairingChannel =
+       options.pairingChannel ||
+       (await lazy.FxAccountsPairingChannel.create(wsUri));
+@@ -365,6 +376,11 @@ export class FxAccountsPairingFlow {
+             `Wrong state for ${message}`
+           );
+           const oauthUri = await this._fxaConfig.promiseOAuthURI();
++          // LACUNA PATCH: Abort OAuth pairing step if FxAccounts disabled or oauthUri is null
++          if (!oauthUri) {
++            return;
++          }
++          // END LACUNA PATCH
+           const { uid, email, avatar, displayName } =
+             await this._fxa.getSignedInUser();
+           const deviceName = this._weave.Service.clientsEngine.localName;

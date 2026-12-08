@@ -1,0 +1,11 @@
+{
+  "description": "FxAccounts service config & pairing URI runtime switch and null-endpoint safety guard",
+  "category": "services",
+  "directory": "134-services",
+  "preferences": {
+    "patch.services.fxaccounts.enabled": {
+      "value": true,
+      "description": "Enforces FxAccounts/Pairing disable in FxAccountsConfig and FxAccountsPairing and returns null cleanly instead of failing on empty endpoints."
+    }
+  }
+}

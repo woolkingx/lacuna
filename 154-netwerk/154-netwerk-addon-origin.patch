@@ -1,8 +1,8 @@
 diff --git a/netwerk/protocol/http/nsHttpChannel.cpp b/netwerk/protocol/http/nsHttpChannel.cpp
-index eb246d81040..b41eae9c0d5 100644
+index 48e3475c51a..80d7c627946 100644
 --- a/netwerk/protocol/http/nsHttpChannel.cpp
 +++ b/netwerk/protocol/http/nsHttpChannel.cpp
-@@ -11723,32 +11723,77 @@ void nsHttpChannel::SetOriginHeader() {
+@@ -11825,32 +11825,77 @@ void nsHttpChannel::SetOriginHeader() {
    (void)mRequestHead.GetHeader(nsHttp::Origin, existingHeader);
    if (!existingHeader.IsEmpty()) {
      LOG(("nsHttpChannel::SetOriginHeader Origin header already present"));
@@ -88,7 +88,7 @@ index eb246d81040..b41eae9c0d5 100644
      return;
    }
  
-@@ -11782,6 +11827,37 @@ void nsHttpChannel::SetOriginHeader() {
+@@ -11884,6 +11929,37 @@ void nsHttpChannel::SetOriginHeader() {
      }
    }
  

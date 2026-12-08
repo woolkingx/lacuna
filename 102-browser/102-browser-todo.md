@@ -3,7 +3,7 @@ number: 102
 directory: browser
 module: browser
 status: prefs_only
-last_updated: 2026-12-03T01:51:13+08:00
+last_updated: 2026-12-08T12:20:00+08:00
 ---
 
 # 102-browser
@@ -19,6 +19,10 @@ last_updated: 2026-12-03T01:51:13+08:00
 - `browser.backup.archive.enabled` and `browser.backup.restore.enabled` remain independent native status paths. Their manual/shared behavior is owned by the Backup child plan; no additional browser-master override is added.
 
 ## Changelog
+
+### 2026-12-08 - Disabled Rust ContextId component and rotation
+
+- Added `"browser.contextual-services.contextId.rust-component.enabled": false` and `"browser.contextual-services.contextId.rotation-in-days": 0` to `102-browser-prefs.json` so `ContextId` does not initialize `RustContextId` at startup (startup-only toggle; restart applies changes cleanly).
 
 ### 2026-12-03 - Closed as prefs_only (cleaned retired and duplicate keys, converged master index)
 

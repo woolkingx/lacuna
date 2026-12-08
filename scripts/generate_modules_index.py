@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate modules-index.html body rows from 81 todo.md YAML 前言."""
+"""Generate modules-index.md (or legacy HTML rows) from [0-9]*/*-todo.md YAML frontmatter."""
 import pathlib, re, sys, html
 import yaml
 
@@ -39,6 +39,7 @@ for p in todos:
         if fm:
             purpose = fm.group(1).strip()
     if purpose:
+        purpose = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', purpose)
         purpose = re.sub(r'\*\*([^*]+)\*\*', r'\1', purpose)
         purpose = re.sub(r'`([^`]+)`', r'\1', purpose)
         if len(purpose) > 100:
@@ -56,7 +57,7 @@ for p in todos:
     rows.append({
         'number': number, 'directory': directory, 'module': module,
         'status': status, 'patch_file': patch_file, 'last_updated': last_updated,
-        'purpose': purpose or '—', 'href': f'../../{rel}',
+        'purpose': purpose or '—', 'href': f'../{rel}',
     })
 
 mode = sys.argv[1] if len(sys.argv) > 1 else 'rows'
@@ -78,6 +79,27 @@ elif mode == 'sidebar':
     for r in rows:
         label = f'{r["number"]}-{r["directory"]} / {r["module"]}'
         print(f'        <a href="{html.escape(r["href"])}">{html.escape(label)}</a>')
+elif mode == 'markdown':
+    print('---')
+    print('tags: [handbook]')
+    print('description: "Modules Index"')
+    print('version: "0.2.0"')
+    print('---')
+    print()
+    print('# Modules Index')
+    print()
+    print(f'## {len(rows)} Modules ^modules')
+    print()
+    print('Source: YAML front-matter + first descriptive bullet of `## Conclusion` in each `{N}-{dir}/{N}-{module}-todo.md`.')
+    print()
+    print('| # | directory | module | status | patch file | last updated | purpose |')
+    print('| --- | --- | --- | --- | --- | --- | --- |')
+    for r in rows:
+        purpose_md = r['purpose'].replace('|', '\\|')
+        print(
+            f'| {r["number"]} | {r["directory"]} | [{r["module"]}]({r["href"]}) '
+            f'| {r["status"]} | `{r["patch_file"]}` | {r["last_updated"]} | {purpose_md} |'
+        )
 else:
     print(f'unknown mode: {mode}', file=sys.stderr)
     sys.exit(2)

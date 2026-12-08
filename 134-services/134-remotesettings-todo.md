@@ -2,17 +2,22 @@
 number: 134
 directory: services
 module: remotesettings
-status: prefs_only
-last_updated: 2026-12-03T02:39:53+08:00
+status: superseded
+last_updated: 2026-12-08T12:20:00+08:00
 ---
 
 # 134-services-remotesettings
 
 ## Conclusion
 
-- Patch: none (network blocking handled by 134-utils.patch and 134-services-fallback.patch)
-- Prefs: 134-remotesettings-prefs.json
-- RemoteSettings runtime prefs. Source-level interception done in 134-utils (SERVER_URL -> %.invalid) and 134-services-fallback (forced local dump fallback).
+- Patch: none (superseded by switch-gated JS/Rust Transform guards in `134-utils.patch`, `141-remote-settings.patch`, and `142-rust-remote-settings.patch`)
+- Prefs: retired (`134-remotesettings-prefs.json` moved to `.trash/three-point-rs-20261208/134-remotesettings-prefs.json.retired`)
+- Upstream `services.settings.server` remains untouched on Default branch for clean `patch.services.settings.enabled = false` opt-out; legacy stale `"https://%.invalid"` user prefs are cleared on startup via `LacunaPrefsMigration` (`MIGRATION_VERSION = 2`).
+
+### 2026-12-08 - Superseded invalid-URL seed in favor of switch-gated Transform isolation
+
+- Retired `134-remotesettings-prefs.json` (`services.settings.server = "https://%.invalid"`) to `.trash/three-point-rs-20261208/` because passing an unparseable IDNA domain triggered silent `RemoteSettingsServer::Prod` fallback + `IdnaError` inside `remote_settings`.
+- Replaced with reversible `StaticPrefs` + JS/Rust Transform entry guards (`134-utils`, `141-remote-settings`, `142-rust-remote-settings`) and unnecessary Rust handler shutdown (`ContentRelevancy`, `SuggestBackendRust`, `ContextId`).
 
 ### 2026-12-03 - Closed as prefs_only (synced with 134-utils completing Rust Shared RS guard)
 

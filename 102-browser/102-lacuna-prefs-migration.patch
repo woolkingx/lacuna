@@ -1,0 +1,55 @@
+diff --git a/browser/components/BrowserGlue.sys.mjs b/browser/components/BrowserGlue.sys.mjs
+index 97dee13c12f..aace868c915 100644
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -39,6 +39,9 @@ ChromeUtils.defineESModuleGetters(lazy, {
+   ExtensionsUI: "resource:///modules/ExtensionsUI.sys.mjs",
+   FormAutofillUtils: "resource://gre/modules/shared/FormAutofillUtils.sys.mjs",
+   Interactions: "moz-src:///browser/components/places/Interactions.sys.mjs",
++  // LACUNA PATCH: Legacy l0-l2 prefs migration module
++  LacunaPrefsMigration: "resource:///modules/LacunaPrefsMigration.sys.mjs",
++  // END LACUNA PATCH
+   LoginBreaches: "resource:///modules/LoginBreaches.sys.mjs",
+   LoginHelper: "resource://gre/modules/LoginHelper.sys.mjs",
+   MigrationUtils: "resource:///modules/MigrationUtils.sys.mjs",
+@@ -192,6 +195,16 @@ BrowserGlue.prototype = {
+       case "notifications-open-settings":
+         this._openPreferences("privacy-permissions");
+         break;
++      // LACUNA PATCH: Migrate legacy l0-l2 user_pref overrides before addons/services init
++      case "profile-do-change":
++        Services.obs.removeObserver(this, "profile-do-change");
++        try {
++          lazy.LacunaPrefsMigration.migrateOnStartup();
++        } catch (ex) {
++          console.error("LacunaPrefsMigration startup failure:", ex);
++        }
++        break;
++      // END LACUNA PATCH
+       case "final-ui-startup":
+         this._beforeUIStartup();
+         break;
+@@ -337,6 +350,9 @@ BrowserGlue.prototype = {
+     let os = Services.obs;
+     [
+       "notifications-open-settings",
++      // LACUNA PATCH: Run legacy prefs migration on profile-do-change
++      "profile-do-change",
++      // END LACUNA PATCH
+       "final-ui-startup",
+       "browser-delayed-startup-finished",
+       "sessionstore-windows-restored",
+diff --git a/browser/components/moz.build b/browser/components/moz.build
+index d1d769ab091..84c795744d4 100644
+--- a/browser/components/moz.build
++++ b/browser/components/moz.build
+@@ -113,6 +113,9 @@ EXTRA_JS_MODULES += [
+     "BrowserContentHandler.sys.mjs",
+     "BrowserGlue.sys.mjs",
+     "distribution.sys.mjs",
++    # LACUNA PATCH: Legacy prefs.js migration & UI sync/reset helper
++    "LacunaPrefsMigration.sys.mjs",
++    # END LACUNA PATCH
+ ]
+ 
+ MOZ_SRC_FILES += [

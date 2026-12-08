@@ -4,9 +4,9 @@ directory: services
 module: fallback
 status: patch_created
 patch_file: 134-services-fallback.patch
-last_updated: 2026-12-03T02:39:53+08:00
+last_updated: 2026-12-08T12:44:00+08:00
 patch_created: 2026-03-12
-patch_updated: 2026-10-30
+patch_updated: 2026-12-08
 ---
 
 # 134-services-fallback
@@ -15,9 +15,14 @@ patch_updated: 2026-10-30
 
 - Patch: 134-services-fallback.patch
 - Prefs: 134-services-fallback-prefs.json
-- Forces RemoteSettings to use local cached/dump data instead of fetching from remote servers. Patches `Attachments.sys.mjs` (force `fallbackToCache = true`, `fallbackToDump = true`) and `Utils.sys.mjs` (`LOAD_DUMPS` returns true). Pref: `patch.services.settings.fallback.enabled` (default: false). Works with 134-utils.patch for complete RS network blocking.
+- Forces RemoteSettings to use local cached/dump data when RS is enabled and blocks attachment downloads under Switch-Tree `parent || child` (`patch.services.settings.enabled || patch.services.settings.attachments.enabled` / `patch.services.settings.fallback.enabled`). Patches `Attachments.sys.mjs` and `Utils.sys.mjs`. Works with `134-utils.patch` and `141-remote-settings.patch`.
 
 ## Changelog
+
+### 2026-12-08 - Calibrated Switch-Tree `parent || child` guards in `Attachments.sys.mjs`
+
+- Updated `Downloader.cacheAll()`, `Downloader.downloadAsBytes()`, and `#fetchAttachment()` in `services/settings/Attachments.sys.mjs` (`134-services-fallback.patch`) to evaluate `patch.services.settings.enabled || patch.services.settings.<child>.enabled`, ensuring master module shutdown overrides child settings while preserving child independence when parent is `false`.
+- Pre-edit patch backed up in `.trash/three-point-rs-20261208/`.
 
 ### 2026-12-03 - Closed as patch_created (confirmed attachment blocking and local fallback in place)
 
@@ -63,7 +68,7 @@ patch_updated: 2026-10-30
 ### 2026-10-15 - ESR 153 non-audit check notes
 
 - **Observed / Two-file target fully preserved:** Existing and `f78d` `134-services-fallback.patch` actually only have the `Attachments.sys.mjs` hunk forcing `fallbackToCache`/`fallbackToDump`; the `Utils` `LOAD_DUMPS` effect from the original body and Changelog is currently carried by `134-utils.patch`. Preserve the entire two-file target and existing file split without altering history, moving hunks, or collapsing record-level dump effects into attachment flags.
-- **Specific integration gaps:** Both 153 `Attachments` and `Utils` match HEAD without these two custom guards; fallback returns forward check 0 / reverse 1 (proving only applicable, not applied), while Utils returns forward/reverse 1. fixed140 also lacked custom hooks—do not claim 153 newly removed them. Per `docs/handbook/schema.md#^todo-yaml`, `patch_created` requires the artifact to exist and be applied; currently unmet, changed to `audit_pending`.
+- **Specific integration gaps:** Both 153 `Attachments` and `Utils` match HEAD without these two custom guards; fallback returns forward check 0 / reverse 1 (proving only applicable, not applied), while Utils returns forward/reverse 1. fixed140 also lacked custom hooks—do not claim 153 newly removed them. Per `handbook/schema.md#^todo-yaml`, `patch_created` requires the artifact to exist and be applied; currently unmet, changed to `audit_pending`.
 - **Do not conflate original true value with the two entrypoints:** JSON/template have `patch.services.settings.fallback.enabled=true` and patch `getBool` fallback is also `true`; the `default: false` written in the original Conclusion cannot override actual entity values, so this round preserves original Goal/`true` values. `Attachments.download:172` passes options, and `#fetchAttachment` defaults `avoidDownload=false`; `get:320-331` explicitly sets `avoidDownload=true` and both fallback flags `=true`. Thus only the download path can try remote first when no matching local exists before using stale local; it cannot be generalized that all APIs download, nor can forcing flags be treated as `avoidDownload` or guaranteed local data retrieval.
 - **Full dump/return contract:** Matching dump/cache can return early and preserve `{buffer,record,_source}` on success; missing local or verification/read failure may throw rather than synthesizing success. `_readAttachmentDump:588+` reads packaged metadata/buffer under `resource://app/defaults`, so local fetch is not evidence of external traffic. `Utils.LOAD_DUMPS` also affects `RemoteSettingsClient:476-520` records import/sync (natively true under production URL, usually false under accepted invalid override with tests as exceptions); attachment fallback alone cannot be used to claim all records are usable. Full network-blocking design depending on `134-utils` remains pending integration/acceptance; no new policy chosen in this round.
 - **UNKNOWN / metadata:** Preserved original Goal, body, `true` value, `patch_file`, and `patch_created: 2026-03-12`; originally had no `security_audit`, so did not import sibling dates. Only changed `status`/`last_updated` and appended this section without modifying artifact/source/JSON/template/siblings, building, or running runtime tests; full local dump availability, each mode, and actual network results remain UNKNOWN. This is a JS-only reader; do not invent `StaticPrefList`/103 integration prerequisites.

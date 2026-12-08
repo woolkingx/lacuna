@@ -2,8 +2,10 @@
 number: 102
 directory: browser
 module: actors
-status: no_patch_needed
-last_updated: 2026-10-29T00:00:00+08:00
+status: patch_created
+patch_file: 102-actors.patch
+last_updated: 2026-12-07T20:45:00+08:00
+patch_created: 2026-12-07
 security_audit: 2026-01-03
 ---
 
@@ -12,9 +14,16 @@ security_audit: 2026-01-03
 ## Conclusion
 
 - Research report: [`2026-10-29-esr-153-102-actors-research-report.md`](../docs/report/2026-10-29-esr-153-102-actors-research-report.md)
-- Patch: none
-- Prefs: none
-- Browser actors have no autonomous network activity. No patch needed.
+- Patch: 102-actors.patch
+- Prefs: patch.browser.actors.favicon_scheme_guard.enabled (default true)
+- Browser actors retain no autonomous network activity; `102-actors.patch` adds a Places favicon scheme guard in `LinkHandlerParent.sys.mjs` so non-`http`/`https`/`file`/`about` pages keep tab icons without `NS_ERROR_ILLEGAL_VALUE`.
+
+## Changelog
+
+### 2026-12-07 - Added LinkHandlerParent favicon Places-scheme guard (102-actors.patch)
+
+- Added `102-actors.patch` (`browser/actors/LinkHandlerParent.sys.mjs`) and `102-actors-prefs.json` (`patch.browser.actors.favicon_scheme_guard.enabled = true`).
+- Matches `nsFaviconService::canStoreIconForPage` (`http`, `https`, `file`, `about`) inside `setIconFromLink` before calling `setFaviconForPage`, suppressing `NS_ERROR_ILLEGAL_VALUE` on `moz-extension://`/`data:`/`view-source:`/`blob:` pages while preserving `gBrowser.setIcon()`.
 
 ### 2026-10-29 - Fixed-team research integration
 

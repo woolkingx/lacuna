@@ -1,0 +1,51 @@
+diff --git a/toolkit/components/extensions/ExtensionChild.sys.mjs b/toolkit/components/extensions/ExtensionChild.sys.mjs
+index 55a73f9f619..a136c2f4890 100644
+--- a/toolkit/components/extensions/ExtensionChild.sys.mjs
++++ b/toolkit/components/extensions/ExtensionChild.sys.mjs
+@@ -710,6 +710,18 @@ export class ProxyAPIImplementation extends SchemaAPIInterface {
+     map.ids.delete(id);
+     map.removedIds.add(id);
+ 
++    // LACUNA PATCH: Skip sendRemoveListener IPC after ChildAPIManager.close() cleared conduit.actor
++    if (
++      Services.prefs.getBoolPref(
++        "patch.extensions.closed_conduit_guard.enabled",
++        true
++      ) &&
++      !this.childApiManager.conduit?.actor
++    ) {
++      return;
++    }
++    // END LACUNA PATCH
++
+     this.childApiManager.conduit.sendRemoveListener({
+       childId: this.childApiManager.id,
+       listenerId: id,
+diff --git a/toolkit/components/extensions/parent/ext-tabs-base.js b/toolkit/components/extensions/parent/ext-tabs-base.js
+index dbe17d4b731..cb23f4fb852 100644
+--- a/toolkit/components/extensions/parent/ext-tabs-base.js
++++ b/toolkit/components/extensions/parent/ext-tabs-base.js
+@@ -1790,6 +1790,23 @@ class WindowTrackerBase extends EventEmitter {
+    *        @readonly
+    */
+   get topNonPBWindow() {
++    // LACUNA PATCH: Return expected null when no non-PB browser window exists (NS_ERROR_FAILURE)
++    if (
++      Services.prefs.getBoolPref(
++        "patch.extensions.top_non_pb_window_guard.enabled",
++        true
++      )
++    ) {
++      try {
++        return Services.wm.getMostRecentNonPBWindow("navigator:browser");
++      } catch (e) {
++        if (e.result === Cr.NS_ERROR_FAILURE) {
++          return null;
++        }
++        throw e;
++      }
++    }
++    // END LACUNA PATCH
+     return Services.wm.getMostRecentNonPBWindow("navigator:browser");
+   }
+ 

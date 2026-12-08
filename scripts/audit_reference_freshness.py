@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit references chapter freshness.
 
-Walks `docs/handbook/references/*.md`, extracts `last_upstream_check` from
+Walks `handbook/references/*.md`, extracts `last_upstream_check` from
 each Markdown metadata table, classifies against today:
 
   OK    — checked within 180 days
@@ -16,7 +16,7 @@ import re
 import sys
 
 ROOT = pathlib.Path('/home/claude/projects/lacuna/firefox-patch')
-REFS = ROOT / 'docs' / 'handbook' / 'references'
+REFS = ROOT / 'handbook' / 'references'
 
 WARN_DAYS = 180
 FAIL_DAYS = 365

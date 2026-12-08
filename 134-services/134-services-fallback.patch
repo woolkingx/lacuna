@@ -1,13 +1,16 @@
 diff --git a/services/settings/Attachments.sys.mjs b/services/settings/Attachments.sys.mjs
-index e266cb4e0ac..eb953932cae 100644
+index e266cb4e0ac..8dc9aa59e68 100644
 --- a/services/settings/Attachments.sys.mjs
 +++ b/services/settings/Attachments.sys.mjs
-@@ -181,6 +181,12 @@ export class Downloader {
+@@ -181,6 +181,15 @@ export class Downloader {
     * @returns {boolean} True if all attachments were processed successfully, false if failed, null if skipped.
     */
    async cacheAll(force = false) {
-+    // LACUNA PATCH: Block remote attachment bundle downloads
-+    if (Services.prefs.getBoolPref("patch.services.settings.attachments.enabled", true)) {
++    // LACUNA PATCH: Block remote attachment bundle downloads (parent || child)
++    if (
++      Services.prefs.getBoolPref("patch.services.settings.enabled", true) ||
++      Services.prefs.getBoolPref("patch.services.settings.attachments.enabled", true)
++    ) {
 +      return null;
 +    }
 +    // END LACUNA PATCH
@@ -15,12 +18,15 @@ index e266cb4e0ac..eb953932cae 100644
      // If we're offline, don't try
      if (lazy.Utils.isOffline) {
        return null;
-@@ -359,6 +365,13 @@ export class Downloader {
+@@ -359,6 +368,16 @@ export class Downloader {
        fallbackToDump = false;
      }
  
-+    // LACUNA PATCH: Preserve local attachment fallback when configured
-+    if (Services.prefs.getBoolPref("patch.services.settings.fallback.enabled", true)) {
++    // LACUNA PATCH: Preserve local attachment fallback when configured (parent || child)
++    if (
++      Services.prefs.getBoolPref("patch.services.settings.enabled", true) ||
++      Services.prefs.getBoolPref("patch.services.settings.fallback.enabled", true)
++    ) {
 +      fallbackToCache = true;
 +      fallbackToDump = true;
 +    }
@@ -29,12 +35,15 @@ index e266cb4e0ac..eb953932cae 100644
      const dumpInfo = new LazyRecordAndBuffer(() =>
        this._readAttachmentDump(attachmentId)
      );
-@@ -517,6 +530,12 @@ export class Downloader {
+@@ -517,6 +536,15 @@ export class Downloader {
     * @returns {ArrayBuffer} the file content.
     */
    async downloadAsBytes(record, options = {}) {
-+    // LACUNA PATCH: Block remote attachment downloads
-+    if (Services.prefs.getBoolPref("patch.services.settings.attachments.enabled", true)) {
++    // LACUNA PATCH: Block remote attachment downloads (parent || child)
++    if (
++      Services.prefs.getBoolPref("patch.services.settings.enabled", true) ||
++      Services.prefs.getBoolPref("patch.services.settings.attachments.enabled", true)
++    ) {
 +      throw new Downloader.DownloadError("Remote Settings attachment downloads disabled");
 +    }
 +    // END LACUNA PATCH

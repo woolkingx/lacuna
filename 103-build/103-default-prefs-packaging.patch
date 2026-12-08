@@ -1,0 +1,30 @@
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+index 5936f8a8d9b..94f1d24a75b 100644
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -272,6 +272,9 @@
+ ; All the pref files must be part of base to prevent migration bugs
+ @RESPATH@/browser/@PREF_DIR@/firefox.js
+ @RESPATH@/browser/@PREF_DIR@/firefox-branding.js
++; LACUNA PATCH: Package 00-lacuna.js into browser default preferences
++@RESPATH@/browser/@PREF_DIR@/00-lacuna.js
++; END LACUNA PATCH
+ @RESPATH@/greprefs.js
+ @RESPATH@/defaults/autoconfig/prefcalls.js
+ @RESPATH@/browser/defaults/permissions
+diff --git a/browser/moz.build b/browser/moz.build
+index 5a03cfc6d3f..0978d53422e 100644
+--- a/browser/moz.build
++++ b/browser/moz.build
+@@ -54,6 +54,11 @@ if CONFIG["MOZ_ARTIFACT_BUILDS"]:
+ JS_PREFERENCE_PP_FILES += [
+     "app/profile/firefox.js",
+ ]
++# LACUNA PATCH: Stage 00-lacuna.js into browser/defaults/preferences/
++JS_PREFERENCE_FILES += [
++    "app/profile/00-lacuna.js",
++]
++# END LACUNA PATCH
+ FINAL_TARGET_FILES.defaults += ["app/permissions"]
+ 
+ with Files("**"):

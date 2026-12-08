@@ -37,6 +37,8 @@ EXCLUDE_DIRS = {".cleanup", ".backup", ".trash", ".git", "__pycache__"}
 RESOURCE_COPIES = [
     ("mozconfig", ".mozconfig"),
     ("mozconfig.linux", "mozconfig.linux"),
+    ("100-custom/00-lacuna.js", "browser/app/profile/00-lacuna.js"),
+    ("100-custom/LacunaPrefsMigration.sys.mjs", "browser/components/LacunaPrefsMigration.sys.mjs"),
     ("200-ui/lacuna.inc.xhtml", "browser/components/preferences/lacuna.inc.xhtml"),
     ("200-ui/lacuna.js", "browser/components/preferences/lacuna.js"),
     ("200-ui/lacuna.css", "browser/themes/shared/preferences/lacuna.css"),
@@ -289,7 +291,7 @@ class L10nAppender:
 # ---------------------------------------------------------------------------
 
 class PrefsGeneratorRunner:
-    """Delegates prefs-template.js generation (and build sync) to generate_prefs.py."""
+    """Delegates 00-lacuna.js & LacunaPrefsMigration.sys.mjs generation (and build sync) to generate_prefs.py."""
 
     def __init__(self, ws: PatchWorkspace):
         self.ws = ws
@@ -369,9 +371,9 @@ def main(argv: list[str] | None = None) -> int:
     ws = PatchWorkspace.default()
     stages = {
         1: ("Apply patches",  PatchApplier(ws).run),
+        4: ("Generate prefs", PrefsGeneratorRunner(ws).run),
         2: ("Copy resources", ResourceDeployer(ws).run),
         3: ("Append l10n",    L10nAppender(ws).run),
-        4: ("Generate prefs", PrefsGeneratorRunner(ws).run),
     }
 
     parser = build_parser(set(stages.keys()))

@@ -34,7 +34,7 @@ index 3cc19fd89e1..69b2213eb05 100644
      fontlist::FontList* list = SharedFontList();
      const fontlist::Family* families = list->Families();
 diff --git a/gfx/thebes/gfxUserFontSet.cpp b/gfx/thebes/gfxUserFontSet.cpp
-index c3ff1a8e542..74055280838 100644
+index 5f84b3d31cb..b02f454b727 100644
 --- a/gfx/thebes/gfxUserFontSet.cpp
 +++ b/gfx/thebes/gfxUserFontSet.cpp
 @@ -11,6 +11,7 @@
@@ -45,7 +45,7 @@ index c3ff1a8e542..74055280838 100644
  #include "mozilla/glean/GfxMetrics.h"
  #include "mozilla/gfx/2D.h"
  #include "gfxPlatformFontList.h"
-@@ -465,7 +466,22 @@ void gfxUserFontEntry::DoLoadNextSrc(bool aIsContinue) {
+@@ -467,7 +468,22 @@ void gfxUserFontEntry::DoLoadNextSrc(bool aIsContinue) {
        pfl->AddUserFontSet(fontSet);
        // Don't look up local fonts if the font whitelist is being used.
        RefPtr<gfxFontEntry> fe;
@@ -70,7 +70,7 @@ index c3ff1a8e542..74055280838 100644
              fontSet->GetFontVisibilityProvider(), currSrc.mLocalName, Weight(),
              Stretch(), SlantStyle());
 diff --git a/layout/style/FontFaceSet.cpp b/layout/style/FontFaceSet.cpp
-index 638454ab5eb..7b4c3cff1be 100644
+index a25930c9f10..d45d7717190 100644
 --- a/layout/style/FontFaceSet.cpp
 +++ b/layout/style/FontFaceSet.cpp
 @@ -16,6 +16,7 @@

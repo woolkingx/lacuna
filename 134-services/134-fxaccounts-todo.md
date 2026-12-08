@@ -2,8 +2,10 @@
 number: 134
 directory: services
 module: fxaccounts
-status: no_patch_needed
-last_updated: 2026-12-03T02:42:59+08:00
+status: patch_created
+patch_file: 134-fxaccounts.patch
+last_updated: 2026-12-07T20:42:00+08:00
+patch_created: 2026-12-07
 security_audit: 2026-01-03
 ---
 
@@ -11,19 +13,43 @@ security_audit: 2026-01-03
 
 ## Conclusion
 
-- Patch: none
-- Prefs: none (controlled via 134-identity-prefs.json)
-- **Existing product decision remains:** `identity.fxaccounts.enabled = false` is the single control point; no new product decision is requested.
-- **ESR 153 recheck:** verify that FxAccounts, Sync, Send Tab, and Monitor still cannot bypass this gate. Until recheck completes, lifecycle status is `audit_pending`.
+- Patch: 134-fxaccounts.patch
+- Prefs: patch.services.fxaccounts.enabled (default true; paired with 134-identity-prefs.json identity.fxaccounts.enabled = false)
+- Enforces FxAccounts/Pairing disable in FxAccountsConfig and FxAccountsPairing so disabled state or empty endpoint URLs return `null` cleanly instead of throwing `TypeError: URL constructor`.
 
-## Recheck Scope
+## Audit
 
-- Compare ESR 140/153 FxAccounts initialization and dependent-service callers.
-- Confirm Send Tab has no independent enable path or unauthenticated fallback.
-- Confirm Sync and Monitor remain dependent on FxAccounts.
-- Record only coverage changes as `Observed / Inferred / UNKNOWN`; do not redesign the existing gate.
+### Callchain summary
+- Upstream callers: `browser/components/preferences/sync.js`, `browser/components/preferences/config/account-sync.mjs`, `browser/base/content/browser-sync.js`, `AboutWelcomeParent.sys.mjs`, `UITour.sys.mjs`, `opentabs.mjs`, `firefox-view-tabs-setup-manager.sys.mjs`, `AccountsGlue.sys.mjs`, `AboutLoginsParent.sys.mjs`, `preferences/main.js`, `SpecialMessageActions.sys.mjs`, `FirefoxRelay.sys.mjs`
+- L2 owner: `services/fxaccounts/FxAccountsConfig.sys.mjs` (`promise*URI` -> `_buildURL` -> `ensureConfigured`) and `services/fxaccounts/FxAccountsPairing.sys.mjs`
+
+### Decision tree result
+- Network? Yes (`fetchConfigDocument`, `FxAccountsPairingChannel`, FxA web flows)
+- UI entry? Yes (`about:preferences#sync` and `about:preferences#lacuna` opt-in toggle)
+- Branch: C (preserve reachable UI opt-in while blocking background/uninitiated flows)
+- Status: `patch_created`
+
+### Layer choice
+- Selected layer: L2 (`FxAccountsConfig` / `FxAccountsPairing`), paired with caller guards in `102-fxaccounts-callers.patch` and `142-toolkit-fxa-callers.patch` and UI opt-in endpoint restoration in `200-ui/lacuna.js`.
+- Rationale: Blocking only via `identity.fxaccounts.enabled = false` + clearing `identity.fxaccounts.remote.root = ""` caused `FxAccountsConfig._buildURL()` (`FxAccountsConfig.sys.mjs:163`) to execute `new URL(path, "")` and throw `TypeError` on `about:preferences` startup. Adding an L2 switch with hierarchical `patch || !native` check and `null` returns avoids exceptions and preserves self-hosted/default recovery when opted in.
+
+## Patch Implementation
+
+### Files modified
+- `services/fxaccounts/FxAccountsConfig.sys.mjs` — adds `_isFxAccountsDisabled()` (`patch.services.fxaccounts.enabled || !identity.fxaccounts.enabled`), short-circuits `promiseSetPasswordURI`, `_buildURL` (before `ensureConfigured()` for disable state; after `ensureConfigured()` for empty `ROOT_URL`), `ensureConfigured`, `updateConfigURLs` (also checking `!config`), `fetchConfigDocument`, and `resetConfigURLs` (preserving cleared defaults while disabled).
+- `services/fxaccounts/FxAccountsPairing.sys.mjs` — aborts `FxAccountsPairingFlow.start` before opening a WebSocket when disabled or URI missing, and exits cleanly in `onPairingChannelMessage` when `oauthUri` is `null`.
+
+### Pref controls
+- `patch.services.fxaccounts.enabled` (boolean, default `true`)
+- Linked with `identity.fxaccounts.enabled` (default `false`), 7 endpoint URLs in `134-identity-prefs.json`, and one-way `patch.ui.preferences.sync.hide` via `200-ui/lacuna.js`.
 
 ## Changelog
+
+### 2026-12-07 - Created 134-fxaccounts.patch for hierarchical gating and null-safe contracts
+
+- Promoted from `no_patch_needed` to `patch_created` (`134-fxaccounts.patch` + `134-fxaccounts-prefs.json`).
+- Eliminated `TypeError: URL constructor:  is not a valid URL.` (`FxAccountsConfig.sys.mjs:163`) when endpoints are cleared.
+- Guarded `promiseSetPasswordURI`, `resetConfigURLs`, `updateConfigURLs`, and `FxAccountsPairing` against null/disabled bypasses while allowing opt-in restoration via `200-ui/lacuna.js` (`clearUserPref` on all 7 URLs).
 
 ### 2026-12-03 - Closed as no_patch_needed (covered by 134-identity-prefs.json single control point + endpoint clearing)
 

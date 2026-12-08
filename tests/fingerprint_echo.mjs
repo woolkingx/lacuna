@@ -55,8 +55,8 @@ function resolveBinarySync() {
     return {path: process.env.LACUNA_BINARY, source: 'LACUNA_BINARY env', is_lacuna: true};
   }
   const candidates = [
-    [path.join(REPO_ROOT, '..', 'firefox-esr-140.9', 'obj-x86_64-pc-linux-gnu', 'dist', 'bin', 'lacuna'), true],
-    [path.join(REPO_ROOT, '..', 'firefox-esr-140.9', 'obj-x86_64-pc-linux-gnu', 'dist', 'bin', 'firefox'), true],
+    [path.join(REPO_ROOT, '..', 'firefox-esr-153.x', 'obj-x86_64-pc-linux-gnu', 'dist', 'bin', 'lacuna'), true],
+    [path.join(REPO_ROOT, '..', 'firefox-esr-153.x', 'obj-x86_64-pc-linux-gnu', 'dist', 'bin', 'firefox'), true],
     [path.join(os.homedir(), '.cache', 'ms-playwright', 'firefox-1509', 'firefox', 'firefox-bin'), false],
     [path.join(os.homedir(), '.cache', 'ms-playwright', 'firefox-1497', 'firefox', 'firefox-bin'), false],
   ];

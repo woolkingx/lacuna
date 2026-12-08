@@ -1,0 +1,30 @@
+diff --git a/toolkit/library/rust/shared/lib.rs b/toolkit/library/rust/shared/lib.rs
+index 3483e33e612..5852dfeefe1 100644
+--- a/toolkit/library/rust/shared/lib.rs
++++ b/toolkit/library/rust/shared/lib.rs
+@@ -180,6 +180,25 @@ pub extern "C" fn GkRust_Init() {
+     if let Err(e) = viaduct_necko::init_necko_backend() {
+         log::warn!("Failed to initialize viaduct-necko backend: {:?}", e);
+     }
++    // LACUNA PATCH: Register StaticPrefs gates for application-services remote_settings
++    #[cfg(not(target_os = "android"))]
++    {
++        extern "C" {
++            fn lacuna_remote_settings_set_disabled_fn(f: extern "C" fn() -> bool);
++            fn lacuna_remote_settings_set_attachments_disabled_fn(f: extern "C" fn() -> bool);
++        }
++        extern "C" fn lacuna_rs_disabled() -> bool {
++            static_prefs::pref!("patch.services.settings.enabled")
++        }
++        extern "C" fn lacuna_rs_attachments_disabled() -> bool {
++            static_prefs::pref!("patch.services.settings.attachments.enabled")
++        }
++        unsafe {
++            lacuna_remote_settings_set_disabled_fn(lacuna_rs_disabled);
++            lacuna_remote_settings_set_attachments_disabled_fn(lacuna_rs_attachments_disabled);
++        }
++    }
++    // END LACUNA PATCH
+ }
+ 
+ #[no_mangle]

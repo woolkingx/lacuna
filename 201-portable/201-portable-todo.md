@@ -4,9 +4,9 @@ directory: portable
 module: portable
 status: patch_created
 patch_file: 201-portable.patch
-last_updated: 2026-12-03T03:06:15+08:00
+last_updated: 2026-12-08T19:25:00+08:00
 patch_created: 2026-01-11
-patch_updated: 2026-12-03
+patch_updated: 2026-12-08
 ---
 
 # 201-portable
@@ -14,10 +14,33 @@ patch_updated: 2026-12-03
 ## Conclusion
 
 - Patch: 201-portable.patch
-- Prefs: 201-portable-prefs.json
-- Always-on portable mode: all data stored in `<exe_dir>/data/`. Patch inserts portable path logic at the top of `GetUserDataDirectoryHome()` with auto-creation and logging. No mode toggle; Lacuna is always portable.
+- Prefs: 201-portable-prefs.json (`patch.portable.cache_tilde.enabled: true` for JS cache/JSON `~/` contraction/expansion; portable `<exe_dir>/data/` mode itself remains always-on)
+- Always-on portable mode: all data stored in `<exe_dir>/data/` (`MOZ_APP_DATA` respected when explicitly set), with a fixed Lacuna portable install hash (`"lacuna-portable"`), `.ini` & extension cache/JSON read/write `~/` (`<GREBinDir>`) equivalence (`profiles.ini`, `compatibility.ini`, `webext.sc.lz4`, `addonStartup.json.lz4`, `extensions.json`), Linux `$HOME/.mozilla` decoupling, disk profile pre-scan recovery, and unified `DirectoryService` resolution in `AddonManagerStartup.cpp` (`app-profile`, `app-system-profile`, `app-global`), leaving external `--profile` paths and `MultiInstanceLock` isolated.
 
 ## Changelog
+
+### 2026-12-08 - Option A portable ~/ cache/JSON conversion (`patch.portable.cache_tilde.enabled`)
+
+- Updated `201-portable-prefs.json` with `patch.portable.cache_tilde.enabled = true` (toggleable default-true switch controlling `~/` contraction for extension cache/JSON persistence; always-on `<exe_dir>/data/` mode remains permanent).
+- Updated `toolkit/components/extensions/Extension.sys.mjs` (`ExtensionData.parseManifest()`, `Extension.parseManifest()`) and `toolkit/components/extensions/ExtensionCommon.sys.mjs` (`SchemaAPIManager.initModuleData()`) so `StartupCache.manifests` (`webext.sc.lz4`) contracts `GreBinD`-anchored `file://` / `jar:file://` `experiment_apis` module & schema URLs to `~/` / `jar:~/` on cache write (`patch.portable.cache_tilde.enabled && !MOZ_APP_DATA && GreBinD/data isDirectory`) and expands `~/` / `jar:~/` dynamically on parent/child deserialization without modifying `XPCOMUtils.sys.mjs` or IDLs.
+- Updated `toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs` (`XPIStateLocation.toJSON()`/`restore()`, `XPIState.toJSON()`/constructor) and `toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs` (`AddonInternal.toJSON()`, `XPIDatabase.parseDB()`) using native `GreBinD`, `nsIFile.getRelativeDescriptor`/`setRelativeDescriptor` (with traversal validation), and `Services.io.newFileURI` to contract/expand `addonStartup.json.lz4` and `extensions.json` paths & `rootURI` across portable folder moves without relocation warnings.
+- Original `201-portable.patch` backed up to `.trash/201-portable-cache-tilde-20261208/201-portable.patch`.
+
+### 2026-12-08 - .ini ~/ equivalence, profile recovery, and AddonManagerStartup unified DirectoryService lookup (Plan v5 M1-M4)
+
+- Updated `toolkit/xre/nsXREDirProvider.{h,cpp}` with hardened `GetPortableAnchorDir()` (`gDirServiceProvider->GetGREBinDir()` primary before XPCOM init, `NS_GRE_BIN_DIR` fallback), `EqualOrContains()`, `ToPortableTildePath()`, `FromPortableTildePath()` (strict validation rejecting `"~foo"`, `'\\'`, leading `'/'`, and `"."`/`".."` traversal, plus `\\?\` / junction fallback to persistent descriptor), `ResolveDescriptorWithTilde()`, and `ShouldUsePortableTildeForProfile()` (`!MOZ_APP_DATA && IsPortableDataMode() && EqualOrContains(greBinDir, profileDir)`).
+- Decoupled Linux portable `nsXREDirProvider::AppendProfilePath()` from host `$HOME/.mozilla` (`LegacyHomeExists()` / `IsForceLegacyHome()`) while preserving legacy `<GREBinDir>/data/.lacuna/lacuna` reuse only when `!aLocal` (`ProfD`), keeping `ProfLD` at `data/lacuna/lacuna`.
+- Updated `toolkit/profile/nsToolkitProfileService.cpp`: `IsProfileForCurrentInstall()` expands `~/` in `LastPlatformDir`; `Init()` expands `~/` in `!isRelative` entries, recovers broken/cross-OS portable `IsRelative=0` entries by leaf under `<ProfilesRootDir>` even when `NS_NewLocalFileWithPersistentDescriptor` returns `NS_FAILED(rv)` (excluding `"~*"`), matches `[Install*]` `Default=` against normalized descriptor, pre-normalization `filePath`, `~/`, and leaf with Windows case/`/` normalization, and syncs `Default=`; `GetProfileDescriptor()` contracts non-`mAppData` profiles inside `<GREBinDir>` to `~/`; `SelectStartupProfile()` enforces `!mStartWithLast` prior to recovery, runs portable `[Install*]` recovery and deterministic `<ProfilesRootDir>` disk pre-scan (`CreateUniqueProfile()`, excluding `Crash Reports`/`Pending Pings`/`Profile Groups`/`minidumps`), and handles dangling non-empty `Default=` recovery.
+- Updated `toolkit/xre/nsAppRunner.cpp` (`CheckCompatibility()`, `WriteVersion()`, `XRE_mainStartup()`): gates `~/` contraction and silent `aNeedsTildeRewrite` legacy `compatibility.ini` rewrite strictly via `ShouldUsePortableTildeForProfile(aProfileDir)` so external `--profile` directories keep standard persistent descriptors and cache/storage invalidation is never falsely triggered on folder move.
+- Updated `toolkit/mozapps/extensions/AddonManagerStartup.cpp`: stores `InstallLocation` key `mName` and resolves `"app-profile"`, `"app-system-profile"`, and `"app-global"` via `NS_GetSpecialDirectory` (`NS_APP_USER_PROFILE_50_DIR`, `XRE_ADDON_APP_DIR`) inside `Addon::FullPath()` before falling back to `mLocation.Path()`, eliminating false `missing = true` pruning for `locale` language packs and `app-global` addons without modifying JSON formats or `.sys.mjs` files.
+- Original patch backed up to `.trash/201-portable-20261208/201-portable.patch`; `git apply -R --check` passed cleanly; Linux/Windows builds and E2E matrix deferred to authorized M5.
+
+### 2026-12-07 - Relative portable install hash and l0-l2 / moved-folder profile migration (Plan M1)
+
+- Added `nsXREDirProvider::ResolvePortableDataDir()` / `nsXREDirProvider::IsPortableDataMode()` (`toolkit/xre/nsXREDirProvider.h`, `toolkit/xre/nsXREDirProvider.cpp`) checking `!MOZ_APP_DATA`, `<GREBinDir>/data` directory type (including in `NS_ERROR_FILE_ALREADY_EXISTS`), and reusing it inside `GetUserDataDirectoryHome()` so `mTempData`/`ProfLD` never leaks into `<exe_dir>/data/` when `MOZ_APP_DATA` is set; updated `nsXREDirProvider::GetInstallHash()` to hash `u"lacuna-portable"_ns` in portable mode while keeping `nsXREDirProvider::GetLegacyInstallHash()` and global `::GetInstallHash()` (`MultiInstanceLock.cpp`) path-based so concurrent separate Lacuna folders do not contend on instance locks.
+- Updated `nsToolkitProfileService::SelectStartupProfile()` (`toolkit/profile/nsToolkitProfileService.cpp`) to migrate pre-existing `l0-l2` / relocated portable profiles (`Install*` target uniqueness / `mNormalDefault` with `Exists && IsDirectory`, `SetDefaultProfile` / `[Install*]` copy, `mIsFirstRun = false`, `Flush`, plus `XRE_PROFILE_PATH` first-run restart guard).
+- Accepted Windows trade-off (`Mn1`): `WinTaskbar.cpp` and `ToastNotification.cpp` call `gDirServiceProvider->GetInstallHash()`, sharing one Lacuna portable AppUserModelID across portable folders on Windows without affecting profile or process isolation.
+- Original patch backed up in `.trash/m1-portable-20261207/`; `git apply -R --check` passed; build and live move/multi-instance acceptance pending M6-M7.
 
 ### 2026-12-03 - Rebuilt 201-portable.patch for ESR 153 and fixed cross-platform UTF-8 log (closed as patch_created)
 

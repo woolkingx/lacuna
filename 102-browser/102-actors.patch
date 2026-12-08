@@ -1,0 +1,40 @@
+diff --git a/browser/actors/LinkHandlerParent.sys.mjs b/browser/actors/LinkHandlerParent.sys.mjs
+index 31922042e93..18510b467f6 100644
+--- a/browser/actors/LinkHandlerParent.sys.mjs
++++ b/browser/actors/LinkHandlerParent.sys.mjs
+@@ -245,15 +245,26 @@ export class LinkHandlerParent extends JSWindowActorParent {
+     }
+     if (canStoreIcon) {
+       try {
+-        lazy.PlacesUtils.favicons
+-          .setFaviconForPage(
+-            Services.io.newURI(pageURL),
+-            Services.io.newURI(originalURL),
+-            iconURI,
+-            expiration && lazy.PlacesUtils.toPRTime(expiration),
+-            isRichIcon
+-          )
+-          .catch(console.error);
++        const pageURI = Services.io.newURI(pageURL);
++        // LACUNA PATCH: Skip Places favicon storage for schemes unsupported by nsFaviconService
++        if (
++          !Services.prefs.getBoolPref(
++            "patch.browser.actors.favicon_scheme_guard.enabled",
++            true
++          ) ||
++          ["http", "https", "file", "about"].includes(pageURI.scheme)
++        ) {
++          lazy.PlacesUtils.favicons
++            .setFaviconForPage(
++              pageURI,
++              Services.io.newURI(originalURL),
++              iconURI,
++              expiration && lazy.PlacesUtils.toPRTime(expiration),
++              isRichIcon
++            )
++            .catch(console.error);
++        }
++        // END LACUNA PATCH
+       } catch (ex) {
+         console.error(ex);
+       }
