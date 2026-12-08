@@ -25,7 +25,7 @@ Both are bundled offline in [`200-ui/distribution/extensions/`](200-ui/distribut
 
 ### Use a release build
 
-Download the latest release (`v153.8.0-l3`) from GitHub Releases. Unzip, then run `lacuna.exe` (Windows) or `lacuna` (Linux). Profile data lives in `data/` next to the binary (portable mode, no installer required).
+Download the latest release (`v153.8.0-l3`) from [GitHub Releases](https://github.com/woolkingx/lacuna/releases) or [Codeberg Releases](https://codeberg.org/woolkingx/lacuna/releases). Unzip, then run `lacuna.exe` (Windows) or `lacuna` (Linux). Profile data lives in `data/` next to the binary (portable mode, no installer required).
 
 ### Build from source
 
