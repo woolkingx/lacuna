@@ -19,7 +19,7 @@ import yaml
 from jsonschema import Draft202012Validator
 
 
-ROOT = pathlib.Path('/home/claude/projects/lacuna/firefox-patch')
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / 'schemas' / 'todo-frontmatter.schema.json'
 
 

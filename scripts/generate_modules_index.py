@@ -3,7 +3,7 @@
 import pathlib, re, sys, html
 import yaml
 
-ROOT = pathlib.Path('/home/claude/projects/lacuna/firefox-patch')
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 todos = sorted(ROOT.glob('[0-9]*/[0-9]*-todo.md'))
 
 rows = []

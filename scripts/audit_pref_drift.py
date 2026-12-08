@@ -18,8 +18,8 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path('/home/claude/projects/lacuna/firefox-patch')
-ESR = pathlib.Path('/home/claude/projects/lacuna/firefox-esr-153.x')
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ESR = pathlib.Path(os.environ.get('LACUNA_ESR_DIR', str(ROOT.parent / 'firefox-esr-153.x')))
 TEMPLATE = ROOT / '100-custom' / '00-lacuna.js'
 STATIC_LIST = ESR / 'modules' / 'libpref' / 'init' / 'StaticPrefList.yaml'
 EXCLUDE_DIRS = {'.cleanup', '.backup', '.trash', '.git', '__pycache__'}

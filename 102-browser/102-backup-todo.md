@@ -29,7 +29,7 @@ Source baseline: `firefox-esr-153.x` HEAD `508788b6f8314edb3c33905f6d56c3fe6b087
 
 ### DAG trace performed (not inferred from function names)
 
-The required static trace was run against ESR 153 with the handbook callchain analyzer from `firefox-release/tools/callchain/`, using `--root /home/claude/projects/lacuna/firefox-esr-153.x`. Its JSON result for `BackupService.init` correctly enumerated local callees but returned no callers for class-qualified/dynamic lazy calls; therefore its caller result is incomplete and was cross-checked against an exact-source inventory. The inventory found these production edges:
+The required static trace was run against ESR 153 with the handbook callchain analyzer from `firefox-release/tools/callchain/`, using `--root ../firefox-esr-153.x`. Its JSON result for `BackupService.init` correctly enumerated local callees but returned no callers for class-qualified/dynamic lazy calls; therefore its caller result is incomplete and was cross-checked against an exact-source inventory. The inventory found these production edges:
 
 ```text
 BrowserGlue startup condition(browser.backup.enabled)

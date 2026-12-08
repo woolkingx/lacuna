@@ -15,7 +15,7 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path('/home/claude/projects/lacuna/firefox-patch')
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFS = ROOT / 'handbook' / 'references'
 
 WARN_DAYS = 180
