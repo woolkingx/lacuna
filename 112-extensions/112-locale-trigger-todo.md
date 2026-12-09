@@ -3,7 +3,7 @@ number: 112
 directory: extensions
 module: locale-trigger
 status: no_patch_needed
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:15:00+08:00
 ---
 
 # 112-extensions-locale-trigger
@@ -11,7 +11,7 @@ last_updated: 2026-12-03T04:06:42+08:00
 ## Conclusion
 
 - Patch: none
-- Prefs: 112-locale-trigger-prefs.json
+- Prefs: `112-locale-trigger-prefs.json` (`patch.extensions.locale_trigger.enabled`; `patch.extensions.systemaddon.enabled` split into dedicated `112-systemaddon-prefs.json` on 2026-12-08)
 - Controls system addon locale-triggered update checks. Prefs disable automatic locale-change update triggers.
 
 ### 2026-12-02 - Both Consumer Patches Rebuilt for ESR 153 (Synced with `112-locale` / `112-systemaddon`)

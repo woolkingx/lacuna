@@ -1,5 +1,31 @@
+diff --git a/gfx/thebes/gfxFcPlatformFontList.cpp b/gfx/thebes/gfxFcPlatformFontList.cpp
+index 02c3dc326f8..f5b610b55cd 100644
+--- a/gfx/thebes/gfxFcPlatformFontList.cpp
++++ b/gfx/thebes/gfxFcPlatformFontList.cpp
+@@ -16,6 +16,7 @@
+ #include "mozilla/Sprintf.h"
+ #include "mozilla/StaticPrefs_gfx.h"
+ #include "mozilla/StaticPrefs_mathml.h"
++#include "mozilla/StaticPrefs_patch.h"
+ #include "mozilla/glean/GfxMetrics.h"
+ #include "nsGkAtoms.h"
+ #include "nsIConsoleService.h"
+@@ -2311,6 +2312,13 @@ static void GetSystemFontList(nsTArray<nsString>& aListOfFonts,
+ void gfxFcPlatformFontList::GetFontList(nsAtom* aLangGroup,
+                                         const nsACString& aGenericFamily,
+                                         nsTArray<nsString>& aListOfFonts) {
++  // LACUNA PATCH: Echo fixed default font list on Linux Fontconfig too
++  if (mozilla::StaticPrefs::patch_privacy_font_echo_enabled()) {
++    AppendEchoFontList(aListOfFonts);
++    return;
++  }
++  // END LACUNA PATCH
++
+   // Get the list of font family names using fontconfig
+   GetSystemFontList(aListOfFonts, aLangGroup);
+ 
 diff --git a/gfx/thebes/gfxPlatformFontList.cpp b/gfx/thebes/gfxPlatformFontList.cpp
-index 3cc19fd89e1..69b2213eb05 100644
+index 3cc19fd89e1..92274617b31 100644
 --- a/gfx/thebes/gfxPlatformFontList.cpp
 +++ b/gfx/thebes/gfxPlatformFontList.cpp
 @@ -34,6 +34,7 @@
@@ -10,22 +36,33 @@ index 3cc19fd89e1..69b2213eb05 100644
  #include "mozilla/glean/GfxMetrics.h"
  #include "mozilla/TimeStamp.h"
  #include "mozilla/dom/BlobImpl.h"
-@@ -1190,6 +1191,22 @@ void gfxPlatformFontList::GetFontList(nsAtom* aLangGroup,
+@@ -1185,11 +1186,33 @@ bool gfxPlatformFontList::IsVisibleToCSS(const fontlist::Family& aFamily,
+   return aFamily.Visibility() <= aVisibility || IsFontFamilyWhitelistActive();
+ }
+ 
++/* static */
++void gfxPlatformFontList::AppendEchoFontList(nsTArray<nsString>& aListOfFonts) {
++  aListOfFonts.Clear();
++  static const char* kDefaultFonts[] = {
++      "Arial",           "Times New Roman", "Courier New",
++      "Georgia",         "Verdana",         "Trebuchet MS",
++      "Liberation Sans", "Liberation Serif", "Liberation Mono",
++      "DejaVu Sans",     "DejaVu Serif",    "DejaVu Sans Mono"};
++  for (const char* name : kDefaultFonts) {
++    aListOfFonts.AppendElement(
++        NS_ConvertUTF8toUTF16(nsDependentCString(name)));
++  }
++  aListOfFonts.Sort();
++}
++
+ void gfxPlatformFontList::GetFontList(nsAtom* aLangGroup,
+                                       const nsACString& aGenericFamily,
                                        nsTArray<nsString>& aListOfFonts) {
    AutoLock lock(mLock);
  
 +  // LACUNA PATCH: Return fixed default font list (anti-fingerprinting)
 +  if (mozilla::StaticPrefs::patch_privacy_font_echo_enabled()) {
-+    static const char* kDefaultFonts[] = {
-+        "Arial",           "Times New Roman", "Courier New",
-+        "Georgia",         "Verdana",         "Trebuchet MS",
-+        "Liberation Sans", "Liberation Serif", "Liberation Mono",
-+        "DejaVu Sans",     "DejaVu Serif",    "DejaVu Sans Mono"};
-+    for (const char* name : kDefaultFonts) {
-+      aListOfFonts.AppendElement(
-+          NS_ConvertUTF8toUTF16(nsDependentCString(name)));
-+    }
-+    aListOfFonts.Sort();
++    AppendEchoFontList(aListOfFonts);
 +    return;
 +  }
 +  // END LACUNA PATCH
@@ -33,6 +70,20 @@ index 3cc19fd89e1..69b2213eb05 100644
    if (SharedFontList()) {
      fontlist::FontList* list = SharedFontList();
      const fontlist::Family* families = list->Families();
+diff --git a/gfx/thebes/gfxPlatformFontList.h b/gfx/thebes/gfxPlatformFontList.h
+index 8a9eaeb0bb3..2cdc6089a50 100644
+--- a/gfx/thebes/gfxPlatformFontList.h
++++ b/gfx/thebes/gfxPlatformFontList.h
+@@ -320,6 +320,9 @@ class gfxPlatformFontList : public gfxFontInfoLoader {
+ 
+   virtual void GetFontList(nsAtom* aLangGroup, const nsACString& aGenericFamily,
+                            nsTArray<nsString>& aListOfFonts);
++  // LACUNA PATCH: Shared fixed echo font list helper (desktop & Linux Fontconfig)
++  static void AppendEchoFontList(nsTArray<nsString>& aListOfFonts);
++  // END LACUNA PATCH
+ 
+   // Pass false to notify content that the shared font list has been modified
+   // but not completely invalidated.
 diff --git a/gfx/thebes/gfxUserFontSet.cpp b/gfx/thebes/gfxUserFontSet.cpp
 index 5f84b3d31cb..b02f454b727 100644
 --- a/gfx/thebes/gfxUserFontSet.cpp
@@ -70,7 +121,7 @@ index 5f84b3d31cb..b02f454b727 100644
              fontSet->GetFontVisibilityProvider(), currSrc.mLocalName, Weight(),
              Stretch(), SlantStyle());
 diff --git a/layout/style/FontFaceSet.cpp b/layout/style/FontFaceSet.cpp
-index a25930c9f10..d45d7717190 100644
+index a25930c9f10..d1a37fa3945 100644
 --- a/layout/style/FontFaceSet.cpp
 +++ b/layout/style/FontFaceSet.cpp
 @@ -16,6 +16,7 @@
@@ -81,16 +132,16 @@ index a25930c9f10..d45d7717190 100644
  #include "mozilla/PresShell.h"
  #include "mozilla/PresShellInlines.h"
  #include "mozilla/ServoBindings.h"
-@@ -165,6 +166,12 @@ already_AddRefed<Promise> FontFaceSet::Load(JSContext* aCx,
+@@ -173,6 +174,12 @@ bool FontFaceSet::Check(const nsACString& aFont, const nsAString& aText,
+     return false;
+   }
  
- bool FontFaceSet::Check(const nsACString& aFont, const nsAString& aText,
-                         ErrorResult& aRv) {
-+  // LACUNA PATCH: Echo font check - always return true (anti-fingerprinting)
++  // LACUNA PATCH: Echo loaded=true only after CSS font parsing & matching succeed
 +  if (mozilla::StaticPrefs::patch_privacy_font_echo_enabled()) {
 +    return true;
 +  }
 +  // END LACUNA PATCH
 +
-   FlushUserFontSet();
- 
-   nsTArray<FontFace*> faces;
+   for (FontFace* f : faces) {
+     if (f->Status() != FontFaceLoadStatus::Loaded) {
+       return false;

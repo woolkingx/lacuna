@@ -4,7 +4,7 @@ directory: portable
 module: portable
 status: patch_created
 patch_file: 201-portable.patch
-last_updated: 2026-12-08T19:25:00+08:00
+last_updated: 2026-12-08T23:10:00+08:00
 patch_created: 2026-01-11
 patch_updated: 2026-12-08
 ---
@@ -18,6 +18,14 @@ patch_updated: 2026-12-08
 - Always-on portable mode: all data stored in `<exe_dir>/data/` (`MOZ_APP_DATA` respected when explicitly set), with a fixed Lacuna portable install hash (`"lacuna-portable"`), `.ini` & extension cache/JSON read/write `~/` (`<GREBinDir>`) equivalence (`profiles.ini`, `compatibility.ini`, `webext.sc.lz4`, `addonStartup.json.lz4`, `extensions.json`), Linux `$HOME/.mozilla` decoupling, disk profile pre-scan recovery, and unified `DirectoryService` resolution in `AddonManagerStartup.cpp` (`app-profile`, `app-system-profile`, `app-global`), leaving external `--profile` paths and `MultiInstanceLock` isolated.
 
 ## Changelog
+
+### 2026-12-08 - C++ nsIXREDirProvider IDL SSOT consolidation & edge-case fixes (OPT-18)
+
+- Extended `toolkit/xre/nsIXREDirProvider.idl` and `toolkit/xre/nsXREDirProvider.cpp` with scriptable SSOT members (`portableDataMode`, `portableAnchorDirectory`, `contractPortablePath`, `expandPortablePath`) plus POD-bool `ResolvePortableDataDir()` caching (`sPortableResolved` / `sPortableActive`, reset in `ClearUserDataProfileDirectoryFromGTest()`), eliminating repeated `data/` `stat()` calls and shutdown leak-check risks.
+- Extracted `TryContractUnderAnchor()` inside `nsXREDirProvider.cpp` so both `ToPortableTildePath()` (preserving `GetPersistentDescriptor()` fallback for `profiles.ini`) and XPCOM `ContractPortablePath()` (returning `""` outside `GreBinD`) share one containment/traversal-validated path.
+- Updated `toolkit/mozapps/extensions/AddonManagerStartup.cpp` (`Addon::FullPath()`) with `ResolvePortableTildeFile()` calling `@mozilla.org/xre/directory-provider;1` (`ExpandPortablePath()`) fail-fast via `MOZ_TRY` for both `addon.path` and non-unified `InstallLocation.Path()` `~/` values (no fallback to `NS_NewLocalFile`/`AppendRelativePath`).
+- Migrated parent-process JS callers in `Extension.sys.mjs` (`contractPortableURI`/`expandPortableURI`), `ExtensionCommon.sys.mjs` (preserving `Services.cpmm.sharedData` child-process fallback), `XPIDatabase.sys.mjs`, and `XPIProvider.sys.mjs` (with isolated `try/catch` guards on `path` and `rootURI`) to `Ci.nsIXREDirProvider`, and fixed `Extension.cachePermissions()` to re-contract expanded `schemaURLs` back to `~/`/`jar:~/` before persisting `StartupCache.manifests`.
+- Verified static gates, JS syntax/behavioral unit tests (including `experiment_apis`, `cachePermissions()`, and `WINNT` URI round-trip), `git apply -R --check`, clean `FIREFOX_153_8_0esr_RELEASE` forward+reverse apply (`10` files), and independent `wx-review` (`PASS`); full dual-OS `-j1` build (including XPIDL header/XPT generation) and Portable E2E remain deferred to the post-optimization build stage.
 
 ### 2026-12-08 - Option A portable ~/ cache/JSON conversion (`patch.portable.cache_tilde.enabled`)
 

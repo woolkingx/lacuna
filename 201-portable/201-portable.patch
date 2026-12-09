@@ -1,75 +1,124 @@
 diff --git a/toolkit/components/extensions/Extension.sys.mjs b/toolkit/components/extensions/Extension.sys.mjs
-index c4344b8d878..7f571c8068f 100644
+index c4344b8d878..f789e3e056d 100644
 --- a/toolkit/components/extensions/Extension.sys.mjs
 +++ b/toolkit/components/extensions/Extension.sys.mjs
-@@ -2125,8 +2125,56 @@ export class ExtensionData {
+@@ -31,6 +31,83 @@ import { ExtensionParent } from "resource://gre/modules/ExtensionParent.sys.mjs"
+ import { ExtensionUtils } from "resource://gre/modules/ExtensionUtils.sys.mjs";
+ import { Log } from "resource://gre/modules/Log.sys.mjs";
+ 
++// LACUNA PATCH: Module-local helpers backed by C++ nsIXREDirProvider SSOT
++function getPortableDirProvider() {
++  try {
++    return Cc["@mozilla.org/xre/directory-provider;1"].getService(
++      Ci.nsIXREDirProvider
++    );
++  } catch {
++    return null;
++  }
++}
++
++function getPortableAnchorUriPrefix(dirProvider) {
++  if (!dirProvider) {
++    return "";
++  }
++  try {
++    let prefix = Services.io.newFileURI(
++      dirProvider.portableAnchorDirectory
++    ).spec;
++    return prefix.endsWith("/") ? prefix : `${prefix}/`;
++  } catch {
++    return "";
++  }
++}
++
++function contractPortableURI(spec, grePrefix) {
++  if (!grePrefix || typeof spec !== "string") {
++    return spec;
++  }
++  let isJar = spec.startsWith("jar:");
++  let inner = isJar ? spec.slice(4) : spec;
++  let bangIdx = isJar ? inner.indexOf("!/") : -1;
++  if (isJar && bangIdx <= 0) {
++    return spec;
++  }
++  let filePart = isJar ? inner.slice(0, bangIdx) : inner;
++  let matches =
++    AppConstants.platform === "win"
++      ? filePart.slice(0, grePrefix.length).toLowerCase() ===
++        grePrefix.toLowerCase()
++      : filePart.startsWith(grePrefix);
++  if (!matches) {
++    return spec;
++  }
++  let rel = filePart.slice(grePrefix.length);
++  if (
++    rel.includes("\\") ||
++    rel.split("/").some(s => s === "." || s === "..")
++  ) {
++    return spec;
++  }
++  return isJar ? `jar:~/${rel}${inner.slice(bangIdx)}` : `~/${rel}`;
++}
++
++function expandPortableURI(spec, grePrefix) {
++  if (!grePrefix || typeof spec !== "string") {
++    return spec;
++  }
++  let isJar = spec.startsWith("jar:~/");
++  if (!spec.startsWith("~/") && !isJar) {
++    return spec;
++  }
++  let sub = isJar ? spec.slice(6) : spec.slice(2);
++  let bangIdx = isJar ? sub.indexOf("!/") : -1;
++  let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
++  if (
++    (isJar && bangIdx < 0) ||
++    rel.startsWith("/") ||
++    rel.includes("\\") ||
++    rel.split("/").some(s => s === "." || s === "..")
++  ) {
++    return spec;
++  }
++  return isJar ? `jar:${grePrefix}${rel}${sub.slice(bangIdx)}` : `${grePrefix}${rel}`;
++}
++// END LACUNA PATCH
++
+ const lazy = XPCOMUtils.declareLazy({
+   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
+   AddonManagerPrivate: "resource://gre/modules/AddonManager.sys.mjs",
+@@ -2125,8 +2202,18 @@ export class ExtensionData {
          dependencies.add(`${api}@experiments.addons.mozilla.org`);
        }
  
 +      // LACUNA PATCH: Resolve GreBinD file:// prefix when portable cache ~/ contraction is active
 +      let greUriPrefix = null;
-+      if (
-+        Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
-+        !Services.env.get("MOZ_APP_DATA")
-+      ) {
-+        try {
-+          let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+          let dataDir = greBin.clone();
-+          dataDir.append("data");
-+          if (dataDir.exists() && dataDir.isDirectory()) {
-+            let prefix = Services.io.newFileURI(greBin).spec;
-+            if (prefix.endsWith("/")) {
-+              greUriPrefix = prefix;
-+            }
-+          }
-+        } catch {}
++      if (Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true)) {
++        let dirProvider = getPortableDirProvider();
++        if (dirProvider?.portableDataMode) {
++          greUriPrefix = getPortableAnchorUriPrefix(dirProvider) || null;
++        }
 +      }
-+      let toPortableURI = spec => {
-+        if (!greUriPrefix || typeof spec !== "string") {
-+          return spec;
-+        }
-+        let isJar = spec.startsWith("jar:");
-+        let inner = isJar ? spec.slice(4) : spec;
-+        let bangIdx = isJar ? inner.indexOf("!/") : -1;
-+        if (isJar && bangIdx <= 0) {
-+          return spec;
-+        }
-+        let filePart = isJar ? inner.slice(0, bangIdx) : inner;
-+        let matches =
-+          AppConstants.platform === "win"
-+            ? filePart.slice(0, greUriPrefix.length).toLowerCase() ===
-+              greUriPrefix.toLowerCase()
-+            : filePart.startsWith(greUriPrefix);
-+        if (!matches) {
-+          return spec;
-+        }
-+        let rel = filePart.slice(greUriPrefix.length);
-+        if (
-+          rel.includes("\\") ||
-+          rel.split("/").some(s => s === "." || s === "..")
-+        ) {
-+          return spec;
-+        }
-+        return isJar ? `jar:~/${rel}${inner.slice(bangIdx)}` : `~/${rel}`;
-+      };
 +      // END LACUNA PATCH
 +
        let moduleData = data => ({
 -        url: this.rootURI.resolve(data.script),
-+        url: toPortableURI(this.rootURI.resolve(data.script)),
++        url: contractPortableURI(this.rootURI.resolve(data.script), greUriPrefix),
          events: data.events,
          paths: data.paths,
          scopes: data.scopes,
-@@ -2171,7 +2219,7 @@ export class ExtensionData {
+@@ -2171,7 +2258,10 @@ export class ExtensionData {
            let childModules = {};
  
            for (let [name, data] of Object.entries(manifest.experiment_apis)) {
 -            let schema = this.getURL(data.schema);
-+            let schema = toPortableURI(this.getURL(data.schema));
++            let schema = contractPortableURI(
++              this.getURL(data.schema),
++              greUriPrefix
++            );
  
              if (!schemaPromises.has(schema)) {
                schemaPromises.set(
-@@ -3726,9 +3774,72 @@ export class Extension extends ExtensionData {
+@@ -3726,9 +3816,50 @@ export class Extension extends ExtensionData {
  
    async parseManifest() {
      await this.startupClearCachePromise;
@@ -88,17 +137,14 @@ index c4344b8d878..7f571c8068f 100644
 +        !grePrefix &&
 +        Services.appinfo.processType === Ci.nsIXULRuntime.PROCESS_TYPE_DEFAULT
 +      ) {
-+        try {
-+          let prefix = Services.io.newFileURI(
-+            Services.dirsvc.get("GreBinD", Ci.nsIFile)
-+          ).spec;
-+          grePrefix = prefix.endsWith("/") ? prefix : `${prefix}/`;
++        grePrefix = getPortableAnchorUriPrefix(getPortableDirProvider());
++        if (grePrefix) {
 +          Services.ppmm.sharedData.set(
 +            "extensions/portableGreUriPrefix",
 +            grePrefix
 +          );
 +          Services.ppmm.sharedData.flush();
-+        } catch {}
++        }
 +      }
 +      if (grePrefix && manifestData?.schemaURLs?.size) {
 +        let needsExpand = false;
@@ -114,26 +160,7 @@ index c4344b8d878..7f571c8068f 100644
 +        if (needsExpand) {
 +          let expandedSchemas = new Map();
 +          for (let [url, entry] of manifestData.schemaURLs) {
-+            let expandedUrl = url;
-+            if (typeof url === "string") {
-+              let isJar = url.startsWith("jar:~/");
-+              if (url.startsWith("~/") || isJar) {
-+                let sub = isJar ? url.slice(6) : url.slice(2);
-+                let bangIdx = isJar ? sub.indexOf("!/") : -1;
-+                let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
-+                if (
-+                  (!isJar || bangIdx >= 0) &&
-+                  !rel.startsWith("/") &&
-+                  !rel.includes("\\") &&
-+                  !rel.split("/").some(s => s === "." || s === "..")
-+                ) {
-+                  expandedUrl = isJar
-+                    ? `jar:${grePrefix}${rel}${sub.slice(bangIdx)}`
-+                    : `${grePrefix}${rel}`;
-+                }
-+              }
-+            }
-+            expandedSchemas.set(expandedUrl, entry);
++            expandedSchemas.set(expandPortableURI(url, grePrefix), entry);
 +          }
 +          return { ...manifestData, schemaURLs: expandedSchemas };
 +        }
@@ -144,11 +171,36 @@ index c4344b8d878..7f571c8068f 100644
    }
  
    async cachePermissions() {
+@@ -3739,6 +3870,24 @@ export class Extension extends ExtensionData {
+     );
+     manifestData.permissions = this.permissions;
+     manifestData.dataCollectionPermissions = this.dataCollectionPermissions;
++    // LACUNA PATCH: Re-contract expanded schemaURLs before writing StartupCache.manifests
++    if (
++      manifestData.schemaURLs?.size &&
++      Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true)
++    ) {
++      let dirProvider = getPortableDirProvider();
++      let grePrefix = dirProvider?.portableDataMode
++        ? getPortableAnchorUriPrefix(dirProvider)
++        : "";
++      if (grePrefix) {
++        let contractedSchemas = new Map();
++        for (let [url, entry] of manifestData.schemaURLs) {
++          contractedSchemas.set(contractPortableURI(url, grePrefix), entry);
++        }
++        manifestData = { ...manifestData, schemaURLs: contractedSchemas };
++      }
++    }
++    // END LACUNA PATCH
+     return StartupCache.manifests.set(this.manifestCacheKey, manifestData);
+   }
+ 
 diff --git a/toolkit/components/extensions/ExtensionCommon.sys.mjs b/toolkit/components/extensions/ExtensionCommon.sys.mjs
-index 78289db257b..470983d6ec3 100644
+index 78289db257b..ee453a686e6 100644
 --- a/toolkit/components/extensions/ExtensionCommon.sys.mjs
 +++ b/toolkit/components/extensions/ExtensionCommon.sys.mjs
-@@ -1511,6 +1511,69 @@ class SchemaAPIManager extends EventEmitter {
+@@ -1511,6 +1511,72 @@ class SchemaAPIManager extends EventEmitter {
        this.eventModules = new DefaultMap(() => new Set(), data.eventModules);
        this.settingsModules = new Set(data.settingsModules);
        this.schemaURLs = data.schemaURLs;
@@ -185,8 +237,11 @@ index 78289db257b..470983d6ec3 100644
 +                Ci.nsIXULRuntime.PROCESS_TYPE_DEFAULT
 +            ) {
 +              try {
++                let dirProvider = Cc[
++                  "@mozilla.org/xre/directory-provider;1"
++                ].getService(Ci.nsIXREDirProvider);
 +                let prefix = Services.io.newFileURI(
-+                  Services.dirsvc.get("GreBinD", Ci.nsIFile)
++                  dirProvider.portableAnchorDirectory
 +                ).spec;
 +                grePrefix = prefix.endsWith("/") ? prefix : `${prefix}/`;
 +              } catch {
@@ -219,10 +274,20 @@ index 78289db257b..470983d6ec3 100644
  
      this._modulesJSONLoaded = true;
 diff --git a/toolkit/mozapps/extensions/AddonManagerStartup.cpp b/toolkit/mozapps/extensions/AddonManagerStartup.cpp
-index 50984702a8e..7a2e6dbf75e 100644
+index 50984702a8e..3b0acacb94e 100644
 --- a/toolkit/mozapps/extensions/AddonManagerStartup.cpp
 +++ b/toolkit/mozapps/extensions/AddonManagerStartup.cpp
-@@ -352,10 +352,14 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
+@@ -42,7 +42,9 @@
+ #include "nsJARProtocolHandler.h"
+ #include "nsJSUtils.h"
+ #include "nsIObserverService.h"
++#include "nsIXREDirProvider.h"
+ #include "nsReadableUtils.h"
++#include "nsServiceManagerUtils.h"
+ #include "nsXULAppAPI.h"
+ 
+ namespace mozilla {
+@@ -352,10 +354,14 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
    InstallLocation(JSContext* cx, const JS::Value& value);
  
    MOZ_IMPLICIT InstallLocation(PropertyIterElem& iter)
@@ -239,7 +304,7 @@ index 50984702a8e..7a2e6dbf75e 100644
  
    void SetChanged(bool changed) {
      JS::Rooted<JSObject*> obj(mCx, mObject);
-@@ -368,6 +372,8 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
+@@ -368,6 +374,8 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
  
    PropertyIter& Addons() { return mAddonsIter.ref(); }
  
@@ -248,7 +313,7 @@ index 50984702a8e..7a2e6dbf75e 100644
    nsString Path() { return GetString("path"); }
  
    bool ShouldCheckStartupModifications() {
-@@ -375,6 +381,7 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
+@@ -375,6 +383,7 @@ class MOZ_STACK_CLASS InstallLocation : public WrapperBase {
    }
  
   private:
@@ -256,7 +321,7 @@ index 50984702a8e..7a2e6dbf75e 100644
    JS::Rooted<JSObject*> mAddonsObj;
    Maybe<PropertyIter> mAddonsIter;
  };
-@@ -418,6 +425,36 @@ class MOZ_STACK_CLASS Addon : public WrapperBase {
+@@ -418,17 +427,74 @@ class MOZ_STACK_CLASS Addon : public WrapperBase {
    InstallLocation& mLocation;
  };
  
@@ -288,12 +353,31 @@ index 50984702a8e..7a2e6dbf75e 100644
 +  }
 +  return Err(NS_ERROR_NOT_AVAILABLE);
 +}
++
++static nsresult ResolvePortableTildeFile(const nsAString& aPath,
++                                         nsIFile** aOutFile) {
++  nsCOMPtr<nsIXREDirProvider> dirProvider =
++      do_GetService("@mozilla.org/xre/directory-provider;1");
++  if (!dirProvider) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  return dirProvider->ExpandPortablePath(NS_ConvertUTF16toUTF8(aPath),
++                                           aOutFile);
++}
 +// END LACUNA PATCH
 +
  Result<nsCOMPtr<nsIFile>, nsresult> Addon::FullPath() {
    nsString path = Path();
  
-@@ -427,8 +464,14 @@ Result<nsCOMPtr<nsIFile>, nsresult> Addon::FullPath() {
+-  // First check for an absolute path, in case we have a proxy file.
++  // First check for a contracted portable ~/ path or an absolute path,
++  // in case we have a proxy file.
+   nsCOMPtr<nsIFile> file;
++  if (StringBeginsWith(path, u"~/"_ns)) {
++    MOZ_TRY(ResolvePortableTildeFile(path, getter_AddRefs(file)));
++    return std::move(file);
++  }
+   if (NS_SUCCEEDED(NS_NewLocalFile(path, getter_AddRefs(file)))) {
      return std::move(file);
    }
  
@@ -305,76 +389,138 @@ index 50984702a8e..7a2e6dbf75e 100644
 +  if (unifiedDir.isOk()) {
 +    file = unifiedDir.unwrap();
 +  } else {
-+    MOZ_TRY(NS_NewLocalFile(mLocation.Path(), getter_AddRefs(file)));
++    nsString locPath = mLocation.Path();
++    if (StringBeginsWith(locPath, u"~/"_ns)) {
++      MOZ_TRY(ResolvePortableTildeFile(locPath, getter_AddRefs(file)));
++    } else {
++      MOZ_TRY(NS_NewLocalFile(locPath, getter_AddRefs(file)));
++    }
 +  }
  
    MOZ_TRY(file->AppendRelativePath(path));
    return std::move(file);
 diff --git a/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs b/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs
-index e0c5b732f01..fc949eb8e9a 100644
+index e0c5b732f01..21d16838613 100644
 --- a/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs
 +++ b/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs
-@@ -761,6 +761,59 @@ export class AddonInternal {
+@@ -63,6 +63,80 @@ var logger = Log.repository.getLogger(LOGGER_ID);
+ 
+ const FILE_JSON_DB = "extensions.json";
+ 
++// LACUNA PATCH: Module-local helpers backed by C++ nsIXREDirProvider SSOT
++function _getPortableDirProvider() {
++  try {
++    return Cc["@mozilla.org/xre/directory-provider;1"].getService(
++      Ci.nsIXREDirProvider
++    );
++  } catch {
++    return null;
++  }
++}
++
++function _getPortableAnchorUriPrefix(dirProvider) {
++  try {
++    let prefix = Services.io.newFileURI(
++      dirProvider.portableAnchorDirectory
++    ).spec;
++    return prefix.endsWith("/") ? prefix : `${prefix}/`;
++  } catch {
++    return "";
++  }
++}
++
++function _contractPortableRootURI(spec, grePrefix) {
++  if (!grePrefix || typeof spec !== "string") {
++    return spec;
++  }
++  let isJar = spec.startsWith("jar:");
++  let inner = isJar ? spec.slice(4) : spec;
++  let bangIdx = isJar ? inner.indexOf("!/") : -1;
++  if (isJar && bangIdx <= 0) {
++    return spec;
++  }
++  let filePart = isJar ? inner.slice(0, bangIdx) : inner;
++  let isWin = Services.appinfo?.OS === "WINNT";
++  let matches = isWin
++    ? filePart.slice(0, grePrefix.length).toLowerCase() ===
++      grePrefix.toLowerCase()
++    : filePart.startsWith(grePrefix);
++  if (!matches) {
++    return spec;
++  }
++  let rel = filePart.slice(grePrefix.length);
++  if (
++    rel.includes("\\") ||
++    rel.split("/").some(s => s === "." || s === "..")
++  ) {
++    return spec;
++  }
++  return isJar ? `jar:~/${rel}${inner.slice(bangIdx)}` : `~/${rel}`;
++}
++
++function _expandPortableRootURI(spec, grePrefix) {
++  if (!grePrefix || typeof spec !== "string") {
++    return spec;
++  }
++  let isJar = spec.startsWith("jar:~/");
++  if (!spec.startsWith("~/") && !isJar) {
++    return spec;
++  }
++  let sub = isJar ? spec.slice(6) : spec.slice(2);
++  let bangIdx = isJar ? sub.indexOf("!/") : -1;
++  let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
++  if (
++    (isJar && bangIdx < 0) ||
++    rel.startsWith("/") ||
++    rel.includes("\\") ||
++    rel.split("/").some(s => s === "." || s === "..")
++  ) {
++    return spec;
++  }
++  return isJar ? `jar:${grePrefix}${rel}${sub.slice(bangIdx)}` : `${grePrefix}${rel}`;
++}
++// END LACUNA PATCH
++
+ const PREF_DB_SCHEMA = "extensions.databaseSchema";
+ const PREF_EM_AUTO_DISABLED_SCOPES = "extensions.autoDisableScopes";
+ const PREF_PENDING_OPERATIONS = "extensions.pendingOperations";
+@@ -761,6 +835,35 @@ export class AddonInternal {
    toJSON() {
      let obj = copyProperties(this, PROP_JSON_FIELDS);
      obj.location = this.location.name;
 +    // LACUNA PATCH: Contract portable GreBinD-anchored DBAddon path and rootURI to ~/
-+    if (
-+      Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
-+      !Services.env.get("MOZ_APP_DATA")
-+    ) {
-+      try {
-+        let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+        let dataDir = greBin.clone();
-+        dataDir.append("data");
-+        if (dataDir.exists() && dataDir.isDirectory()) {
-+          if (obj.path) {
-+            let addonFile = new nsIFile(obj.path);
-+            if (greBin.equals(addonFile)) {
-+              obj.path = "~/";
-+            } else if (greBin.contains(addonFile)) {
-+              let rel = addonFile.getRelativeDescriptor(greBin);
-+              if (rel && !rel.startsWith("../") && rel !== "..") {
-+                obj.path = `~/${rel}`;
-+              }
++    if (Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true)) {
++      let dirProvider = _getPortableDirProvider();
++      if (dirProvider?.portableDataMode) {
++        try {
++          if (
++            typeof obj.path === "string" &&
++            obj.path &&
++            !obj.path.startsWith("~/")
++          ) {
++            let contracted = dirProvider.contractPortablePath(
++              new nsIFile(obj.path)
++            );
++            if (contracted) {
++              obj.path = contracted;
 +            }
 +          }
++        } catch {}
++        try {
 +          if (typeof obj.rootURI === "string") {
-+            let grePrefix = Services.io.newFileURI(greBin).spec;
-+            if (!grePrefix.endsWith("/")) {
-+              grePrefix += "/";
-+            }
-+            let isJar = obj.rootURI.startsWith("jar:");
-+            let inner = isJar ? obj.rootURI.slice(4) : obj.rootURI;
-+            let bangIdx = isJar ? inner.indexOf("!/") : -1;
-+            if (!isJar || bangIdx > 0) {
-+              let filePart = isJar ? inner.slice(0, bangIdx) : inner;
-+              let isWin = Services.appinfo?.OS === "WINNT";
-+              let matches = isWin
-+                ? filePart.slice(0, grePrefix.length).toLowerCase() ===
-+                  grePrefix.toLowerCase()
-+                : filePart.startsWith(grePrefix);
-+              if (matches) {
-+                let rel = filePart.slice(grePrefix.length);
-+                if (
-+                  !rel.includes("\\") &&
-+                  !rel.split("/").some(s => s === "." || s === "..")
-+                ) {
-+                  obj.rootURI = isJar
-+                    ? `jar:~/${rel}${inner.slice(bangIdx)}`
-+                    : `~/${rel}`;
-+                }
-+              }
-+            }
++            obj.rootURI = _contractPortableRootURI(
++              obj.rootURI,
++              _getPortableAnchorUriPrefix(dirProvider)
++            );
 +          }
-+        }
-+      } catch {}
++        } catch {}
++      }
 +    }
 +    // END LACUNA PATCH
      return obj;
    }
  
-@@ -1987,6 +2040,70 @@ export const XPIDatabase = {
+@@ -1987,6 +2090,39 @@ export const XPIDatabase = {
        // Make AddonInternal instances from the loaded data and save them
        let addonDB = new Map();
        await forEach(aInputAddons.addons, loadedAddon => {
@@ -387,58 +533,27 @@ index e0c5b732f01..fc949eb8e9a 100644
 +              (loadedAddon.rootURI.startsWith("~/") ||
 +                loadedAddon.rootURI.startsWith("jar:~/"))))
 +        ) {
-+          try {
-+            let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+            if (
-+              typeof loadedAddon.path === "string" &&
-+              (loadedAddon.path === "~/" || loadedAddon.path.startsWith("~/"))
-+            ) {
-+              let sub = loadedAddon.path.slice(2);
++          let dirProvider = _getPortableDirProvider();
++          if (dirProvider) {
++            try {
 +              if (
-+                !sub.startsWith("/") &&
-+                !sub.includes("\\") &&
-+                !sub.split("/").some(s => s === "." || s === "..")
++                typeof loadedAddon.path === "string" &&
++                (loadedAddon.path === "~/" || loadedAddon.path.startsWith("~/"))
 +              ) {
-+                if (!sub) {
-+                  loadedAddon.path = greBin.path;
-+                } else {
-+                  let f = Cc["@mozilla.org/file/local;1"].createInstance(
-+                    Ci.nsIFile
-+                  );
-+                  f.setRelativeDescriptor(greBin, sub);
-+                  loadedAddon.path = f.path;
-+                }
++                loadedAddon.path = dirProvider.expandPortablePath(
++                  loadedAddon.path
++                ).path;
 +              }
-+            }
-+            if (typeof loadedAddon.rootURI === "string") {
-+              let isJar = loadedAddon.rootURI.startsWith("jar:~/");
-+              if (loadedAddon.rootURI.startsWith("~/") || isJar) {
-+                let sub = isJar
-+                  ? loadedAddon.rootURI.slice(6)
-+                  : loadedAddon.rootURI.slice(2);
-+                let bangIdx = isJar ? sub.indexOf("!/") : -1;
-+                let rel = isJar
-+                  ? bangIdx >= 0
-+                    ? sub.slice(0, bangIdx)
-+                    : ""
-+                  : sub;
-+                if (
-+                  (!isJar || bangIdx >= 0) &&
-+                  !rel.startsWith("/") &&
-+                  !rel.includes("\\") &&
-+                  !rel.split("/").some(s => s === "." || s === "..")
-+                ) {
-+                  let prefix = Services.io.newFileURI(greBin).spec;
-+                  if (!prefix.endsWith("/")) {
-+                    prefix += "/";
-+                  }
-+                  loadedAddon.rootURI = isJar
-+                    ? `jar:${prefix}${rel}${sub.slice(bangIdx)}`
-+                    : `${prefix}${rel}`;
-+                }
++            } catch {}
++            try {
++              if (typeof loadedAddon.rootURI === "string") {
++                loadedAddon.rootURI = _expandPortableRootURI(
++                  loadedAddon.rootURI,
++                  _getPortableAnchorUriPrefix(dirProvider)
++                );
 +              }
-+            }
-+          } catch {}
++            } catch {}
++          }
 +        }
 +        // END LACUNA PATCH
 +
@@ -446,10 +561,91 @@ index e0c5b732f01..fc949eb8e9a 100644
            try {
              loadedAddon._sourceBundle = new nsIFile(loadedAddon.path);
 diff --git a/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs b/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
-index f448b259154..286d7e9f938 100644
+index f448b259154..f11ebc7f0c7 100644
 --- a/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
 +++ b/toolkit/mozapps/extensions/internal/XPIProvider.sys.mjs
-@@ -492,6 +492,62 @@ class XPIState {
+@@ -79,6 +79,80 @@ const PREF_SYSTEM_ADDON_SET = "extensions.systemAddonSet";
+ 
+ const PREF_EM_LAST_APP_BUILD_ID = "extensions.lastAppBuildId";
+ 
++// LACUNA PATCH: Module-local helpers backed by C++ nsIXREDirProvider SSOT
++function _getPortableDirProvider() {
++  try {
++    return Cc["@mozilla.org/xre/directory-provider;1"].getService(
++      Ci.nsIXREDirProvider
++    );
++  } catch {
++    return null;
++  }
++}
++
++function _getPortableAnchorUriPrefix(dirProvider) {
++  try {
++    let prefix = Services.io.newFileURI(
++      dirProvider.portableAnchorDirectory
++    ).spec;
++    return prefix.endsWith("/") ? prefix : `${prefix}/`;
++  } catch {
++    return "";
++  }
++}
++
++function _contractPortableRootURI(spec, grePrefix) {
++  if (!grePrefix || typeof spec !== "string") {
++    return spec;
++  }
++  let isJar = spec.startsWith("jar:");
++  let inner = isJar ? spec.slice(4) : spec;
++  let bangIdx = isJar ? inner.indexOf("!/") : -1;
++  if (isJar && bangIdx <= 0) {
++    return spec;
++  }
++  let filePart = isJar ? inner.slice(0, bangIdx) : inner;
++  let matches =
++    AppConstants.platform === "win"
++      ? filePart.slice(0, grePrefix.length).toLowerCase() ===
++        grePrefix.toLowerCase()
++      : filePart.startsWith(grePrefix);
++  if (!matches) {
++    return spec;
++  }
++  let rel = filePart.slice(grePrefix.length);
++  if (
++    rel.includes("\\") ||
++    rel.split("/").some(s => s === "." || s === "..")
++  ) {
++    return spec;
++  }
++  return isJar ? `jar:~/${rel}${inner.slice(bangIdx)}` : `~/${rel}`;
++}
++
++function _expandPortableRootURI(spec, grePrefix) {
++  if (!grePrefix || typeof spec !== "string") {
++    return spec;
++  }
++  let isJar = spec.startsWith("jar:~/");
++  if (!spec.startsWith("~/") && !isJar) {
++    return spec;
++  }
++  let sub = isJar ? spec.slice(6) : spec.slice(2);
++  let bangIdx = isJar ? sub.indexOf("!/") : -1;
++  let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
++  if (
++    (isJar && bangIdx < 0) ||
++    rel.startsWith("/") ||
++    rel.includes("\\") ||
++    rel.split("/").some(s => s === "." || s === "..")
++  ) {
++    return spec;
++  }
++  return isJar ? `jar:${grePrefix}${rel}${sub.slice(bangIdx)}` : `${grePrefix}${rel}`;
++}
++// END LACUNA PATCH
++
+ const PREF_DATA_COLLECTION_PERMISSIONS_ENABLED =
+   "extensions.dataCollectionPermissions.enabled";
+ 
+@@ -492,6 +566,37 @@ class XPIState {
      // Set default values.
      this.type = "extension";
  
@@ -462,120 +658,66 @@ index f448b259154..286d7e9f938 100644
 +          (saved.path === "~/" || saved.path.startsWith("~/"))))
 +    ) {
 +      saved = { ...saved };
-+      try {
-+        let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+        if (
-+          typeof saved.path === "string" &&
-+          (saved.path === "~/" || saved.path.startsWith("~/"))
-+        ) {
-+          let sub = saved.path.slice(2);
++      let dirProvider = _getPortableDirProvider();
++      if (dirProvider) {
++        try {
 +          if (
-+            !sub.startsWith("/") &&
-+            !sub.includes("\\") &&
-+            !sub.split("/").some(s => s === "." || s === "..")
++            typeof saved.path === "string" &&
++            (saved.path === "~/" || saved.path.startsWith("~/"))
 +          ) {
-+            if (!sub) {
-+              saved.path = greBin.path;
-+            } else {
-+              let f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-+              f.setRelativeDescriptor(greBin, sub);
-+              saved.path = f.path;
-+            }
++            saved.path = dirProvider.expandPortablePath(saved.path).path;
 +          }
-+        }
-+        if (typeof saved.rootURI === "string") {
-+          let isJar = saved.rootURI.startsWith("jar:~/");
-+          if (saved.rootURI.startsWith("~/") || isJar) {
-+            let sub = isJar ? saved.rootURI.slice(6) : saved.rootURI.slice(2);
-+            let bangIdx = isJar ? sub.indexOf("!/") : -1;
-+            let rel = isJar ? (bangIdx >= 0 ? sub.slice(0, bangIdx) : "") : sub;
-+            if (
-+              (!isJar || bangIdx >= 0) &&
-+              !rel.startsWith("/") &&
-+              !rel.includes("\\") &&
-+              !rel.split("/").some(s => s === "." || s === "..")
-+            ) {
-+              let prefix = Services.io.newFileURI(greBin).spec;
-+              if (!prefix.endsWith("/")) {
-+                prefix += "/";
-+              }
-+              saved.rootURI = isJar
-+                ? `jar:${prefix}${rel}${sub.slice(bangIdx)}`
-+                : `${prefix}${rel}`;
-+            }
++        } catch {}
++        try {
++          if (typeof saved.rootURI === "string") {
++            saved.rootURI = _expandPortableRootURI(
++              saved.rootURI,
++              _getPortableAnchorUriPrefix(dirProvider)
++            );
 +          }
-+        }
-+      } catch {}
++        } catch {}
++      }
 +    }
 +    // END LACUNA PATCH
 +
      for (let prop of JSON_FIELDS) {
        if (prop in saved) {
          this[prop] = saved[prop];
-@@ -595,6 +651,62 @@ class XPIState {
+@@ -595,6 +700,33 @@ class XPIState {
      if (this.startupData) {
        json.startupData = this.startupData;
      }
 +    // LACUNA PATCH: Contract portable GreBinD-anchored XPIState rootURI and path to ~/
-+    if (
-+      Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
-+      !Services.env.get("MOZ_APP_DATA")
-+    ) {
-+      try {
-+        let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+        let dataDir = greBin.clone();
-+        dataDir.append("data");
-+        if (dataDir.exists() && dataDir.isDirectory()) {
++    if (Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true)) {
++      let dirProvider = _getPortableDirProvider();
++      if (dirProvider?.portableDataMode) {
++        try {
 +          if (typeof json.rootURI === "string") {
-+            let grePrefix = Services.io.newFileURI(greBin).spec;
-+            if (!grePrefix.endsWith("/")) {
-+              grePrefix += "/";
-+            }
-+            let isJar = json.rootURI.startsWith("jar:");
-+            let inner = isJar ? json.rootURI.slice(4) : json.rootURI;
-+            let bangIdx = isJar ? inner.indexOf("!/") : -1;
-+            if (!isJar || bangIdx > 0) {
-+              let filePart = isJar ? inner.slice(0, bangIdx) : inner;
-+              let matches =
-+                AppConstants.platform === "win"
-+                  ? filePart.slice(0, grePrefix.length).toLowerCase() ===
-+                    grePrefix.toLowerCase()
-+                  : filePart.startsWith(grePrefix);
-+              if (matches) {
-+                let rel = filePart.slice(grePrefix.length);
-+                if (
-+                  !rel.includes("\\") &&
-+                  !rel.split("/").some(s => s === "." || s === "..")
-+                ) {
-+                  json.rootURI = isJar
-+                    ? `jar:~/${rel}${inner.slice(bangIdx)}`
-+                    : `~/${rel}`;
-+                }
-+              }
-+            }
++            json.rootURI = _contractPortableRootURI(
++              json.rootURI,
++              _getPortableAnchorUriPrefix(dirProvider)
++            );
 +          }
++        } catch {}
++        try {
 +          if (
 +            json.path &&
 +            this.file &&
 +            (!this.location.dir || !this.location.dir.contains(this.file))
 +          ) {
-+            if (greBin.equals(this.file)) {
-+              json.path = "~/";
-+            } else if (greBin.contains(this.file)) {
-+              let rel = this.file.getRelativeDescriptor(greBin);
-+              if (rel && !rel.startsWith("../") && rel !== "..") {
-+                json.path = `~/${rel}`;
-+              }
++            let contracted = dirProvider.contractPortablePath(this.file);
++            if (contracted) {
++              json.path = contracted;
 +            }
 +          }
-+        }
-+      } catch {}
++        } catch {}
++      }
 +    }
 +    // END LACUNA PATCH
      return json;
    }
  
-@@ -756,6 +868,32 @@ class XPIStateLocation extends Map {
+@@ -756,6 +888,24 @@ class XPIStateLocation extends Map {
    }
  
    restore(saved) {
@@ -585,54 +727,43 @@ index f448b259154..286d7e9f938 100644
 +      typeof saved.path === "string" &&
 +      (saved.path === "~/" || saved.path.startsWith("~/"))
 +    ) {
-+      try {
-+        let sub = saved.path.slice(2);
-+        if (
-+          !sub.startsWith("/") &&
-+          !sub.includes("\\") &&
-+          !sub.split("/").some(s => s === "." || s === "..")
-+        ) {
-+          let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+          if (!sub) {
-+            saved = { ...saved, path: greBin.path };
-+          } else {
-+            let f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-+            f.setRelativeDescriptor(greBin, sub);
-+            saved = { ...saved, path: f.path };
-+          }
-+        }
-+      } catch {}
++      let dirProvider = _getPortableDirProvider();
++      if (dirProvider) {
++        try {
++          saved = {
++            ...saved,
++            path: dirProvider.expandPortablePath(saved.path).path,
++          };
++        } catch {}
++      }
 +    }
 +    // END LACUNA PATCH
 +
      // If saved.path mismatches with this.path, then the location has been
      // reloaded and the rootURI for all the add-ons in the relocated location
      // will have to be recomputed to make sure it points to the new absolute
-@@ -807,6 +945,29 @@ class XPIStateLocation extends Map {
+@@ -807,6 +957,26 @@ class XPIStateLocation extends Map {
  
      if (this.path) {
        json.path = this.path;
 +      // LACUNA PATCH: Contract portable GreBinD-anchored location path to ~/
 +      if (
 +        Services.prefs.getBoolPref("patch.portable.cache_tilde.enabled", true) &&
-+        !Services.env.get("MOZ_APP_DATA")
++        typeof this.path === "string" &&
++        this.path &&
++        !this.path.startsWith("~/")
 +      ) {
-+        try {
-+          let greBin = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+          let dataDir = greBin.clone();
-+          dataDir.append("data");
-+          if (dataDir.exists() && dataDir.isDirectory()) {
-+            let locFile = new nsIFile(this.path);
-+            if (greBin.equals(locFile)) {
-+              json.path = "~/";
-+            } else if (greBin.contains(locFile)) {
-+              let rel = locFile.getRelativeDescriptor(greBin);
-+              if (rel && !rel.startsWith("../") && rel !== "..") {
-+                json.path = `~/${rel}`;
-+              }
++        let dirProvider = _getPortableDirProvider();
++        if (dirProvider?.portableDataMode) {
++          try {
++            let contracted = dirProvider.contractPortablePath(
++              new nsIFile(this.path)
++            );
++            if (contracted) {
++              json.path = contracted;
 +            }
-+          }
-+        } catch {}
++          } catch {}
++        }
 +      }
 +      // END LACUNA PATCH
      }
@@ -1260,15 +1391,34 @@ index 6153d33b8e9..84768ea787a 100644
    }
  
    if (!startupCacheValid) StartupCache::IgnoreDiskCache();
+diff --git a/toolkit/xre/nsIXREDirProvider.idl b/toolkit/xre/nsIXREDirProvider.idl
+index ce599a83bcd..592e9af4517 100644
+--- a/toolkit/xre/nsIXREDirProvider.idl
++++ b/toolkit/xre/nsIXREDirProvider.idl
+@@ -20,4 +20,11 @@ interface nsIXREDirProvider : nsISupports
+    * Gets the hash for the current installation directory.
+    */
+   AString getInstallHash();
++
++  // LACUNA PATCH: Cached portable data-dir mode & ~/ path conversion SSOT
++  readonly attribute boolean portableDataMode;
++  readonly attribute nsIFile portableAnchorDirectory;
++  AUTF8String contractPortablePath(in nsIFile aTarget);
++  nsIFile expandPortablePath(in AUTF8String aInput);
++  // END LACUNA PATCH
+ };
 diff --git a/toolkit/xre/nsXREDirProvider.cpp b/toolkit/xre/nsXREDirProvider.cpp
-index fea288aa5b6..e8deb95234d 100644
+index fea288aa5b6..07230fadf3b 100644
 --- a/toolkit/xre/nsXREDirProvider.cpp
 +++ b/toolkit/xre/nsXREDirProvider.cpp
-@@ -842,9 +842,184 @@ static nsresult HashInstallPath(nsAString& aInstallPath, nsAString& aPathHash) {
+@@ -842,9 +842,246 @@ static nsresult HashInstallPath(nsAString& aInstallPath, nsAString& aPathHash) {
  /**
   * Gets a hash of the installation directory.
   */
 +// LACUNA PATCH: Resolve/create portable data/ directory when MOZ_APP_DATA is unset
++static bool sPortableResolved = false;
++static bool sPortableActive = false;
++
 +bool nsXREDirProvider::ResolvePortableDataDir(nsIFile** aOutDir) {
 +  const char* appDataEnv = PR_GetEnv("MOZ_APP_DATA");
 +  if (appDataEnv && *appDataEnv) {
@@ -1285,12 +1435,25 @@ index fea288aa5b6..e8deb95234d 100644
 +  if (NS_FAILED(portableDir->Append(u"data"_ns))) {
 +    return false;
 +  }
++  if (sPortableResolved) {
++    if (!sPortableActive) {
++      return false;
++    }
++    if (aOutDir) {
++      portableDir.forget(aOutDir);
++    }
++    return true;
++  }
 +  bool exists = false;
 +  if (NS_SUCCEEDED(portableDir->Exists(&exists)) && exists) {
 +    bool isDir = false;
 +    if (NS_FAILED(portableDir->IsDirectory(&isDir)) || !isDir) {
++      sPortableResolved = true;
++      sPortableActive = false;
 +      return false;
 +    }
++    sPortableResolved = true;
++    sPortableActive = true;
 +    if (aOutDir) {
 +      portableDir.forget(aOutDir);
 +    }
@@ -1300,11 +1463,15 @@ index fea288aa5b6..e8deb95234d 100644
 +  if (rv == NS_ERROR_FILE_ALREADY_EXISTS) {
 +    bool isDir = false;
 +    if (NS_FAILED(portableDir->IsDirectory(&isDir)) || !isDir) {
++      sPortableResolved = true;
++      sPortableActive = false;
 +      return false;
 +    }
 +    rv = NS_OK;
 +  }
 +  if (NS_SUCCEEDED(rv)) {
++    sPortableResolved = true;
++    sPortableActive = true;
 +    if (aOutDir) {
 +      portableDir.forget(aOutDir);
 +    }
@@ -1369,28 +1536,37 @@ index fea288aa5b6..e8deb95234d 100644
 +  return NS_SUCCEEDED(aBase->Contains(aTarget, &inside)) && inside;
 +}
 +
++static bool TryContractUnderAnchor(nsIFile* aAnchor, nsIFile* aTarget,
++                                   nsACString& aOut) {
++  if (!aAnchor || !aTarget) {
++    return false;
++  }
++  bool eq = false;
++  if (NS_SUCCEEDED(aAnchor->Equals(aTarget, &eq)) && eq) {
++    aOut.AssignLiteral("~/");
++    return true;
++  }
++  bool inside = false;
++  if (NS_SUCCEEDED(aAnchor->Contains(aTarget, &inside)) && inside) {
++    nsAutoCString rel;
++    if (NS_SUCCEEDED(aTarget->GetRelativeDescriptor(aAnchor, rel)) &&
++        IsValidPortableSubpath(rel)) {
++      aOut.AssignLiteral("~/");
++      aOut.Append(rel);
++      return true;
++    }
++  }
++  return false;
++}
++
 +nsresult nsXREDirProvider::ToPortableTildePath(nsIFile* aTarget,
 +                                               nsACString& aOut) {
 +  if (!aTarget) {
 +    return NS_ERROR_INVALID_ARG;
 +  }
 +  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
-+  if (anchor) {
-+    bool eq = false;
-+    if (NS_SUCCEEDED(anchor->Equals(aTarget, &eq)) && eq) {
-+      aOut.AssignLiteral("~/");
-+      return NS_OK;
-+    }
-+    bool inside = false;
-+    if (NS_SUCCEEDED(anchor->Contains(aTarget, &inside)) && inside) {
-+      nsAutoCString rel;
-+      if (NS_SUCCEEDED(aTarget->GetRelativeDescriptor(anchor, rel)) &&
-+          IsValidPortableSubpath(rel)) {
-+        aOut.AssignLiteral("~/");
-+        aOut.Append(rel);
-+        return NS_OK;
-+      }
-+    }
++  if (TryContractUnderAnchor(anchor, aTarget, aOut)) {
++    return NS_OK;
 +  }
 +  return aTarget->GetPersistentDescriptor(aOut);
 +}
@@ -1436,6 +1612,39 @@ index fea288aa5b6..e8deb95234d 100644
 +  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
 +  return EqualOrContains(anchor, aProfileDir);
 +}
++
++NS_IMETHODIMP nsXREDirProvider::GetPortableDataMode(bool* aPortableDataMode) {
++  NS_ENSURE_ARG_POINTER(aPortableDataMode);
++  *aPortableDataMode = IsPortableDataMode();
++  return NS_OK;
++}
++
++NS_IMETHODIMP nsXREDirProvider::GetPortableAnchorDirectory(
++    nsIFile** aPortableAnchorDirectory) {
++  NS_ENSURE_ARG_POINTER(aPortableAnchorDirectory);
++  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
++  if (!anchor) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  anchor.forget(aPortableAnchorDirectory);
++  return NS_OK;
++}
++
++NS_IMETHODIMP nsXREDirProvider::ContractPortablePath(nsIFile* aTarget,
++                                                     nsACString& _retval) {
++  _retval.Truncate();
++  if (!aTarget) {
++    return NS_ERROR_INVALID_ARG;
++  }
++  nsCOMPtr<nsIFile> anchor = GetPortableAnchorDir();
++  (void)TryContractUnderAnchor(anchor, aTarget, _retval);
++  return NS_OK;
++}
++
++NS_IMETHODIMP nsXREDirProvider::ExpandPortablePath(const nsACString& aInput,
++                                                   nsIFile** _retval) {
++  return FromPortableTildePath(aInput, _retval);
++}
 +// END LACUNA PATCH
 +
  nsresult nsXREDirProvider::GetInstallHash(nsAString& aPathHash) {
@@ -1449,7 +1658,19 @@ index fea288aa5b6..e8deb95234d 100644
  #ifdef XP_WIN
    if (mozilla::widget::WinUtils::HasPackageIdentity()) {
      // For packages, the install path includes the version number, so it isn't
-@@ -1110,6 +1285,18 @@ nsresult nsXREDirProvider::GetUserDataDirectoryHome(nsIFile** aFile,
+@@ -1091,6 +1328,11 @@ nsresult nsXREDirProvider::ClearUserDataProfileDirectoryFromGTest(
+     gDataDirProfile = nullptr;
+   }
+ 
++  // LACUNA PATCH: Reset cached portable state for isolated GTest runs
++  sPortableResolved = false;
++  sPortableActive = false;
++  // END LACUNA PATCH
++
+   return NS_OK;
+ }
+ 
+@@ -1110,6 +1352,18 @@ nsresult nsXREDirProvider::GetUserDataDirectoryHome(nsIFile** aFile,
    // Copied from nsAppFileLocationProvider (more or less)
    nsCOMPtr<nsIFile> localDir;
  
@@ -1468,7 +1689,7 @@ index fea288aa5b6..e8deb95234d 100644
    if (aLocal && gDataDirHomeLocal) {
      return gDataDirHomeLocal->Clone(aFile);
    }
-@@ -1594,49 +1781,57 @@ nsresult nsXREDirProvider::AppendProfilePath(nsIFile* aFile, bool aLocal) {
+@@ -1594,49 +1848,57 @@ nsresult nsXREDirProvider::AppendProfilePath(nsIFile* aFile, bool aLocal) {
    rv = aFile->AppendNative(nsDependentCString("mozilla"));
    NS_ENSURE_SUCCESS(rv, rv);
  #elif defined(XP_UNIX)

@@ -4,7 +4,7 @@ directory: toolkit
 module: telemetry-default
 status: patch_created
 patch_file: 142-toolkit-telemetry-default.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:25:00+08:00
 patch_created: 2026-03-12
 ---
 
@@ -12,9 +12,10 @@ patch_created: 2026-03-12
 
 ## Conclusion
 
-- Patch: 124-toolkit-telemetry-default.patch
-- Prefs: none (compile-time only)
-- Forces `TelemetryPrefValue()` in `Preferences.cpp` to return false unconditionally for both Android and non-Android builds. Removes all channel-based conditional logic (nightly/beta/release/RC). Compile-time change; no runtime pref needed.
+- Patch: 142-toolkit-telemetry-default.patch
+- Prefs: `142-toolkit-telemetry-default-prefs.json` (`patch.telemetry.default.enabled = true`)
+- Guards both Android (`Maybe<bool>`) and non-Android (`bool`) `TelemetryPrefValue()` paths in `modules/libpref/Preferences.cpp` via `Preferences::GetBool("patch.telemetry.default.enabled", true)`, returning `Some(false)` / `false` while preserving all 48 lines of upstream channel/officiality logic intact (Principle 2 & 5). `InitializeUserPrefs()` re-invokes `SetupTelemetryPref()` (after `(void)Preferences::Unlock(kTelemetryPref)`) so `prefs.js` / `200-ui` opt-out takes effect cleanly on profile startup (restart required).
+- **2026-12-08 (Batch 3 `OPT-10`):** Restored the 48 deleted upstream lines in both `TelemetryPrefValue()` variants behind an additive `Preferences::GetBool("patch.telemetry.default.enabled", true)` guard and added `142-toolkit-telemetry-default-prefs.json` (retaining patch independently of `--disable-telemetry`, Principle 2 & 5).
 
 ## Changelog
 

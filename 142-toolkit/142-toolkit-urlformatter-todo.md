@@ -4,7 +4,7 @@ directory: toolkit
 module: urlformatter
 status: patch_created
 patch_file: 142-toolkit-urlformatter.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:20:00+08:00
 patch_created: 2026-03-12
 ---
 
@@ -12,9 +12,10 @@ patch_created: 2026-03-12
 
 ## Conclusion
 
-- Patch: 124-toolkit-urlformatter.patch
-- Prefs: 124-toolkit-urlformatter-prefs.json
-- Firefox embeds system fingerprinting data (OS version, CPU, RAM, channel, region, build ID) into URL template variables (`%OS_VERSION%`, `%SYSTEM_CAPABILITIES%`, etc.) for all outgoing service requests. Patch neutralizes 15 template variables across URLFormatter.sys.mjs (8 guards) and UpdateUtils.sys.mjs (7 guards) to return generic values. Pref: `patch.privacy.urlformatter.enabled` (default: false).
+- Patch: 142-toolkit-urlformatter.patch
+- Prefs: `142-toolkit-urlformatter-prefs.json` (`patch.privacy.urlformatter.enabled`, default: `true` — protects when enabled)
+- Firefox embeds system fingerprinting data (OS, architecture/ABI, CPU, RAM, channel, region, build ID, distribution) into URL template variables (`%OS%`, `%BUILD_TARGET%`, `%OS_VERSION%`, `%SYSTEM_CAPABILITIES%`, etc.) for outgoing service requests. Patch neutralizes 10 template variables across `URLFormatter.sys.mjs` (9 dynamic guards) and `UpdateUtils.sys.mjs` (7 dynamic guards) using P5d-consistent Windows/Linux tokens (`WINNT`/`WINNT_x86_64-msvc`/`Windows_NT 10.0` vs `Linux`/`Linux_x86_64-gcc3`/`Linux`).
+- **2026-12-08 (Batch 2 `OPT-11`):** Moved URLFormatter (`OSVersion`, `distribution`) and UpdateUtils (`OSVersion`, `gInstructionSet`) guards from one-shot `ChromeUtils.defineLazyGetter` thunks into dynamic `_defaults` / `formatUpdateURL()` / `getSystemCapabilities()` paths so `patch.privacy.urlformatter.enabled` hot-toggles cleanly; added `BUILD_TARGET` guards; aligned Windows vs Linux tokens to P5d without double URL-encoding; removed redundant `getMemoryMB()`/`getDistributionPrefValue()` checks; retained `UpdateUtils.sys.mjs` defense alongside `--disable-updater` (Principle 2 & 5).
 
 ## Changelog
 

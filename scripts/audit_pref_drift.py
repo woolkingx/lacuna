@@ -18,11 +18,15 @@ import pathlib
 import re
 import sys
 
+from pref_common import (
+    DEFAULT_BRANCH_EXEMPT_KEYS as _SHARED_EXEMPT_KEYS,
+    iter_prefs_json_files,
+)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ESR = pathlib.Path(os.environ.get('LACUNA_ESR_DIR', str(ROOT.parent / 'firefox-esr-153.x')))
 TEMPLATE = ROOT / '100-custom' / '00-lacuna.js'
 STATIC_LIST = ESR / 'modules' / 'libpref' / 'init' / 'StaticPrefList.yaml'
-EXCLUDE_DIRS = {'.cleanup', '.backup', '.trash', '.git', '__pycache__'}
 
 ALLOWED_NEW_NAMESPACES = ('patch.', 'lacuna.')
 
@@ -32,27 +36,13 @@ EXPECTED_ORPHAN_TEMPLATE_KEYS = {
     'patch.lacuna.prefs.loaded',  # generate_prefs.py bootstrap probe — default-branch load check
 }
 
-# Option A: Exempt from 00-lacuna.js Default branch so clearUserPref() restores upstream defaults.
-DEFAULT_BRANCH_EXEMPT_KEYS = {
-    'identity.fxaccounts.auth.uri',
-    'identity.fxaccounts.remote.root',
-    'identity.fxaccounts.remote.profile.uri',
-    'identity.fxaccounts.remote.oauth.uri',
-    'identity.fxaccounts.remote.pairing.uri',
-    'identity.sync.tokenserver.uri',
-    'identity.fxaccounts.autoconfig.uri',
-}
+DEFAULT_BRANCH_EXEMPT_KEYS = set(_SHARED_EXEMPT_KEYS)
 
 
 def collect_source_prefs() -> dict[str, str]:
     """Map pref_key -> source file path via pruned recursive walk."""
     out: dict[str, str] = {}
-    matched: list[pathlib.Path] = []
-    for root, dirs, files_in_dir in os.walk(ROOT):
-        dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS)
-        for fname in files_in_dir:
-            if fname.endswith('prefs.json'):
-                matched.append(pathlib.Path(root) / fname)
+    matched = iter_prefs_json_files(ROOT)
 
     for p in sorted(matched):
         try:

@@ -3,16 +3,16 @@ number: 110
 directory: dom
 module: beacon
 status: superseded
-last_updated: 2026-10-15T14:52:45+08:00
+last_updated: 2026-12-08T22:20:00+08:00
 ---
 
 # 110-dom-beacon
 
 ## Conclusion
 
-- Patch: none (superseded by 110-dom-sendbeacon)
-- Prefs: 110-beacon-prefs.json
-- Beacon/sendBeacon network blocking now handled by C++ patch in 110-dom/110-dom-sendbeacon. This module retains prefs only. See 110-dom/110-dom-sendbeacon-todo.md for the active patch.
+- Patch: none (L1 native pref layer paired with L2 C++ failsafe `110-dom/110-dom-sendbeacon.patch`)
+- Prefs: 110-beacon-prefs.json (`beacon.enabled = false`)
+- Two-tier defense-in-depth contract (`OPT-12`): Layer 1 (`beacon.enabled = false` in `110-beacon-prefs.json`) hides `navigator.sendBeacon` at the WebIDL binding (`dom/webidl/Navigator.webidl`); Layer 2 (`patch.dom.sendbeacon.enabled = true` in `110-dom/110-dom-sendbeacon.patch`) serves as C++ failsafe returning mock `true` without network I/O in `Navigator::SendBeaconInternal()` if a user re-enables `beacon.enabled` for site compatibility or an internal caller enters `SendBeaconInternal()`.
 
 ## Changelog
 

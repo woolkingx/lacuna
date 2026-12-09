@@ -4,8 +4,9 @@ directory: browser
 module: fxaccounts-callers
 status: patch_created
 patch_file: 102-fxaccounts-callers.patch
-last_updated: 2026-12-07T20:50:00+08:00
+last_updated: 2026-12-08T22:42:00+08:00
 patch_created: 2026-12-07
+patch_updated: 2026-12-08
 ---
 
 # 102-browser-fxaccounts-callers
@@ -15,6 +16,7 @@ patch_created: 2026-12-07
 - Patch: 102-fxaccounts-callers.patch
 - Prefs: patch.browser.fxaccounts.guard.enabled (default true)
 - Synchronizes all browser callers of `FxAccountsConfig` (`sync.js`, `account-sync.mjs`, `browser-sync.js`, `AboutWelcomeParent.sys.mjs`, `opentabs.mjs`, `firefox-view-tabs-setup-manager.sys.mjs`, `UITour.sys.mjs`, `AccountsGlue.sys.mjs`, `AboutLoginsParent.sys.mjs`, `fxaccounts-button.mjs`, `preferences/main.js`) using conjunctive safety gating `guardEnabled && (fxaDisabled || !url)`.
+- **2026-12-08 (Batch 5 `OPT-14`):** Restored upstream `if (!(await FxAccounts.canConnectAccount()))` lines in `browser-sync.js` behind additive `_isFxACallerGuarded()` early-returns (`0` deletions in `browser-sync.js`), paired with the new L2 `FxAccounts.canConnectAccount()` guard in `134-services/134-fxaccounts.patch`.
 
 ## Audit
 

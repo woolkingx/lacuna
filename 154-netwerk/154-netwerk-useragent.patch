@@ -1,26 +1,14 @@
 diff --git a/netwerk/protocol/http/nsHttpHandler.cpp b/netwerk/protocol/http/nsHttpHandler.cpp
-index eccfe0a7808..b7f96dde259 100644
+index eccfe0a7808..b905cf9799e 100644
 --- a/netwerk/protocol/http/nsHttpHandler.cpp
 +++ b/netwerk/protocol/http/nsHttpHandler.cpp
-@@ -117,9 +117,8 @@
- #include "mozilla/net/HttpChannelChild.h"
- 
- #define UA_PREF_PREFIX "general.useragent."
--#ifdef XP_WIN
--#  define UA_SPARE_PLATFORM
--#endif
-+// LACUNA PATCH: Define UA_SPARE_PLATFORM unconditionally (not just Windows)
-+#define UA_SPARE_PLATFORM
- 
- #define HTTP_PREF_PREFIX "network.http."
- #define INTL_ACCEPT_LANGUAGES "intl.accept_languages"
-@@ -1074,7 +1073,8 @@ void nsHttpHandler::BuildUserAgent() {
-   mUserAgent += '/';
+@@ -1075,6 +1075,9 @@ void nsHttpHandler::BuildUserAgent() {
    mUserAgent += mProductSub;
  
--  bool isFirefox = mAppName.EqualsLiteral("Firefox");
+   bool isFirefox = mAppName.EqualsLiteral("Firefox");
 +  // LACUNA PATCH: Force isFirefox true so UA always shows "Firefox/x.y"
-+  bool isFirefox = true; // mAppName.EqualsLiteral("Firefox");
++  isFirefox = true;
++  // END LACUNA PATCH
    if (isFirefox || mCompatFirefoxEnabled) {
      // "Firefox/x.y" (compatibility) app token
      mUserAgent += ' ';

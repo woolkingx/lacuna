@@ -4,8 +4,9 @@ directory: services
 module: fxaccounts
 status: patch_created
 patch_file: 134-fxaccounts.patch
-last_updated: 2026-12-07T20:42:00+08:00
+last_updated: 2026-12-08T22:40:00+08:00
 patch_created: 2026-12-07
+patch_updated: 2026-12-08
 security_audit: 2026-01-03
 ---
 
@@ -15,7 +16,8 @@ security_audit: 2026-01-03
 
 - Patch: 134-fxaccounts.patch
 - Prefs: patch.services.fxaccounts.enabled (default true; paired with 134-identity-prefs.json identity.fxaccounts.enabled = false)
-- Enforces FxAccounts/Pairing disable in FxAccountsConfig and FxAccountsPairing so disabled state or empty endpoint URLs return `null` cleanly instead of throwing `TypeError: URL constructor`.
+- Enforces FxAccounts/Pairing disable in `FxAccounts`, `FxAccountsConfig`, and `FxAccountsPairing` so disabled state or empty endpoint URLs return `false`/`null` cleanly instead of throwing `TypeError: URL constructor` or prompting Primary Password.
+- **2026-12-08 (Batch 5 `OPT-14`):** Added `FxAccounts.canConnectAccount()` guard in `services/fxaccounts/FxAccounts.sys.mjs` returning `Promise.resolve(false)` when `patch.services.fxaccounts.enabled || !identity.fxaccounts.enabled` (preserving L3 `guard.enabled` tier in `102-fxaccounts-callers.patch`, where `browser-sync.js` restored upstream `if (!(await FxAccounts.canConnectAccount()))` lines behind additive early-returns).
 
 ## Audit
 

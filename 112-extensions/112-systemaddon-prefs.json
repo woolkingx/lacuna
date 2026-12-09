@@ -1,0 +1,11 @@
+{
+  "description": "Privacy preferences for SystemAddon update guard (112-systemaddon.patch)",
+  "category": "extensions",
+  "directory": "112-extensions",
+  "preferences": {
+    "patch.extensions.systemaddon.enabled": {
+      "value": true,
+      "description": "Blocks automatic SystemAddon updates from Mozilla's server."
+    }
+  }
+}

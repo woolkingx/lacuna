@@ -9,7 +9,6 @@
     "privacy.fingerprintingProtection.overrides": "+AllTargets,-CSSPrefersColorScheme,-SiteSpecificZoom",
     "privacy.resistFingerprinting.randomization.daily_reset.enabled": false,
     "privacy.resistFingerprinting.randomization.daily_reset.private.enabled": false,
-    "network.cookie.cookieBehavior": 4,
-    "network.cookie.lifetimePolicy": 0
+    "network.cookie.cookieBehavior": 4
   }
 }

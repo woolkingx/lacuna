@@ -6,7 +6,7 @@
 // Single source of truth for Lacuna legacy prefs.js migration (profile-do-change)
 // and 200-ui Sync Baseline / Reset All maintenance actions.
 
-const MIGRATION_VERSION = 2;
+const MIGRATION_VERSION = 3;
 const MIGRATION_VERSION_PREF = "patch.lacuna.migration_version";
 const LEGACY_TEMPLATE_MARKER_PREF = "patch.lacuna.prefs.loaded";
 
@@ -17,7 +17,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "app.support.baseURL",
   "app.update.BITS.enabled",
   "app.update.auto",
-  "app.update.enabled",
   "app.update.interval",
   "app.update.service.enabled",
   "app.update.staging.enabled",
@@ -47,7 +46,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.contentblocking.report.monitor.preferences_url",
   "browser.contentblocking.report.monitor.sign_in_url",
   "browser.contentblocking.report.monitor.url",
-  "browser.contentblocking.report.vpn.enabled",
   "browser.contextual-services.contextId.rotation-in-days",
   "browser.contextual-services.contextId.rust-component.enabled",
   "browser.crashReports.cleanupCheck.enabled",
@@ -61,6 +59,7 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.ipProtection.optedOut",
   "browser.ipProtection.upgradeNotAvailable",
   "browser.menu.share_url.allow",
+  "browser.ml.chat.enabled",
   "browser.ml.chat.menu",
   "browser.ml.chat.page",
   "browser.ml.chat.page.footerBadge",
@@ -70,7 +69,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.ml.linkPreview.enabled",
   "browser.ml.linkPreview.longPress",
   "browser.ml.linkPreview.optin",
-  "browser.ml.modelHubRootUrl",
   "browser.ml.pageAssist.enabled",
   "browser.newtab.preload",
   "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons",
@@ -78,7 +76,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.newtabpage.activity-stream.default.sites",
   "browser.newtabpage.activity-stream.discoverystream.attribution.enabled",
   "browser.newtabpage.activity-stream.discoverystream.enabled",
-  "browser.newtabpage.activity-stream.discoverystream.merino-provider.enabled",
   "browser.newtabpage.activity-stream.discoverystream.merino-provider.ohttp.enabled",
   "browser.newtabpage.activity-stream.feeds.adsfeed",
   "browser.newtabpage.activity-stream.feeds.discoverystreamfeed",
@@ -106,7 +103,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.newtabpage.activity-stream.telemetry.structuredIngestion.endpoint",
   "browser.newtabpage.activity-stream.telemetry.ut.events",
   "browser.newtabpage.activity-stream.unifiedAds.adsFeed.enabled",
-  "browser.newtabpage.activity-stream.unifiedAds.endpoint",
   "browser.newtabpage.activity-stream.unifiedAds.ohttp.enabled",
   "browser.newtabpage.activity-stream.unifiedAds.spocs.enabled",
   "browser.newtabpage.activity-stream.unifiedAds.tiles.enabled",
@@ -114,14 +110,12 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.newtabpage.activity-stream.widgets.weather.enabled",
   "browser.newtabpage.activity-stream.widgets.weatherForecast.enabled",
   "browser.newtabpage.ping.enabled",
-  "browser.newtabpage.trainhopAddon.xpiBaseURL",
   "browser.partnerlink.attributionURL",
   "browser.places.speculativeConnect.enabled",
   "browser.preferences.moreFromMozilla",
   "browser.preonboarding.enabled",
   "browser.profiles.enabled",
   "browser.promo.pin.enabled",
-  "browser.region.network.url",
   "browser.region.update.enabled",
   "browser.safebrowsing.downloads.enabled",
   "browser.safebrowsing.downloads.remote.enabled",
@@ -146,7 +140,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.search.serpEventTelemetryCategorization.enabled",
   "browser.search.suggest.enabled",
   "browser.search.suggest.enabled.private",
-  "browser.search.suggest.ohttp.enabled",
   "browser.search.update",
   "browser.search.visualSearch.featureGate",
   "browser.send_pings",
@@ -154,12 +147,9 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.shareqrcode.enabled",
   "browser.shell.checkDefaultBrowser",
   "browser.smartwindow.enabled",
-  "browser.smartwindow.endpoint",
   "browser.smartwindow.memories.generateFromConversation",
   "browser.smartwindow.memories.generateFromHistory",
   "browser.smartwindow.worldcup.enabled",
-  "browser.smartwindow.worldcup.endpointURL",
-  "browser.tabs.cardPreview.enabled",
   "browser.tabs.crashReporting.sendReport",
   "browser.tabs.groups.smart.enabled",
   "browser.tabs.groups.smart.optin",
@@ -172,7 +162,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.taskbar.lists.tasks.enabled",
   "browser.toolbars.share-button.enabled",
   "browser.topsites.contile.enabled",
-  "browser.topsites.contile.endpoint",
   "browser.topsites.useRemoteSetting",
   "browser.translations.automaticallyPopup",
   "browser.translations.enable",
@@ -191,13 +180,12 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.urlbar.merino.ohttpRelayURL",
   "browser.urlbar.merino.weather.hourlyEndpointURL",
   "browser.urlbar.merino.weather.reportEndpointURL",
-  "browser.urlbar.quicksuggest.dataCollection.enabled",
   "browser.urlbar.quicksuggest.enabled",
   "browser.urlbar.quicksuggest.mlEnabled",
   "browser.urlbar.quicksuggest.online.available",
   "browser.urlbar.quicksuggest.online.enabled",
   "browser.urlbar.quicksuggest.rustEnabled",
-  "browser.urlbar.recentsearches.enabled",
+  "browser.urlbar.recentsearches.featureGate",
   "browser.urlbar.showSearchSuggestionsFirst",
   "browser.urlbar.showSearchTerms.enabled",
   "browser.urlbar.speculativeConnect.enabled",
@@ -208,6 +196,7 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "browser.urlbar.suggest.quicksuggest.nonsponsored",
   "browser.urlbar.suggest.quicksuggest.sponsored",
   "browser.urlbar.suggest.realtimeOptIn",
+  "browser.urlbar.suggest.recentsearches",
   "browser.urlbar.suggest.searches",
   "browser.urlbar.suggest.sports",
   "browser.urlbar.suggest.topsites",
@@ -260,13 +249,9 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "extensions.htmlaboutaddons.recommendations.enabled",
   "extensions.langpacks.signatures.required",
   "extensions.ml.enabled",
-  "extensions.pocket.api",
-  "extensions.pocket.enabled",
-  "extensions.pocket.site",
   "extensions.postDownloadThirdPartyPrompt",
   "extensions.quarantinedDomains.enabled",
   "extensions.systemAddon.update.enabled",
-  "extensions.systemAddon.update.url",
   "extensions.update.autoUpdateDefault",
   "extensions.update.enabled",
   "extensions.webcompat-reporter.enabled",
@@ -278,12 +263,13 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "general.autoScroll",
   "geo.enabled",
   "geo.provider.ms-windows-location",
-  "geo.provider.network.url",
   "geo.provider.use_corelocation",
   "geo.provider.use_geoclue",
   "geo.provider.use_winrt",
   "identity.fxaccounts.enabled",
   "identity.fxaccounts.pairing.enabled",
+  "intl.multilingual.aboutWelcome.languageMismatchEnabled",
+  "intl.multilingual.downloadEnabled",
   "layout.spellcheckDefault",
   "media.eme.enabled",
   "media.gmp-gmpopenh264.enabled",
@@ -301,7 +287,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "network.captive-portal-service.enabled",
   "network.connectivity-service.enabled",
   "network.cookie.cookieBehavior",
-  "network.cookie.lifetimePolicy",
   "network.dns.disablePrefetch",
   "network.dns.disablePrefetchFromHTTPS",
   "network.early-hints.enabled",
@@ -325,12 +310,9 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "network.lna.local-network-to-localhost.skip-checks",
   "network.lna.websocket.enabled",
   "network.preconnect",
-  "network.predictor.enable-prefetch",
-  "network.predictor.enabled",
   "network.prefetch-next",
   "network.proxy.allow_bypass",
   "network.proxy.failover_direct",
-  "network.trr.confirmation_telemetry_enabled",
   "network.trr.mode",
   "network.trr.use_ohttp",
   "nimbus.profilesdatastoreservice.read.enabled",
@@ -345,12 +327,12 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "patch.browser.ext_browser.window_guard.enabled",
   "patch.browser.fxaccounts.guard.enabled",
   "patch.browser.genai-hardening.enabled",
+  "patch.browser.languages.manual_remote.enabled",
   "patch.browser.newtab.enabled",
   "patch.browser.profiles.enabled",
   "patch.browser.region.enabled",
   "patch.browser.region.hardcoded",
   "patch.browser.topsites.enabled",
-  "patch.browser.urlbar.enabled",
   "patch.browser.window_title.generic",
   "patch.dom.mediasession.enabled",
   "patch.dom.sendbeacon.enabled",
@@ -371,6 +353,7 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "patch.services.settings.enabled",
   "patch.services.settings.fallback.enabled",
   "patch.telemetry.dap.enabled",
+  "patch.telemetry.default.enabled",
   "patch.telemetry.pingsender.enabled",
   "patch.toolkit.fxa_callers.guard.enabled",
   "patch.toolkit.ml.enabled",
@@ -450,7 +433,6 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
   "toolkit.shopping.ohttpRelayURL",
   "toolkit.telemetry.archive.enabled",
   "toolkit.telemetry.bhrPing.enabled",
-  "toolkit.telemetry.dailyPing.enabled",
   "toolkit.telemetry.dap.helper.hpke",
   "toolkit.telemetry.dap.helper.url",
   "toolkit.telemetry.dap.leader.hpke",
@@ -471,10 +453,8 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze([
 ]);
 
 export const LACUNA_EXTRA_RESET_KEYS = Object.freeze([
-  "privacy.fingerprintingProtection.overrides",
   "extensions.blocklist.enabled",
-  "identity.fxaccounts.enabled",
-  "identity.fxaccounts.pairing.enabled"
+  "patch.browser.urlbar.enabled"
 ]);
 
 export const LACUNA_FXA_URL_PREFS = Object.freeze([
@@ -485,6 +465,18 @@ export const LACUNA_FXA_URL_PREFS = Object.freeze([
   "identity.fxaccounts.remote.pairing.uri",
   "identity.sync.tokenserver.uri",
   "identity.fxaccounts.autoconfig.uri"
+]);
+
+export const LACUNA_ENDPOINT_URL_PREFS = Object.freeze([
+  "browser.region.network.url",
+  "geo.provider.network.url",
+  "browser.topsites.contile.endpoint",
+  "extensions.systemAddon.update.url",
+  "browser.ml.modelHubRootUrl",
+  "browser.smartwindow.endpoint",
+  "browser.smartwindow.worldcup.endpointURL",
+  "browser.newtabpage.activity-stream.unifiedAds.endpoint",
+  "browser.newtabpage.trainhopAddon.xpiBaseURL"
 ]);
 
 export const LEGACY_REMOVED_EMPTY_PREFS = Object.freeze([
@@ -546,7 +538,7 @@ export const LacunaPrefsMigration = {
       }
     }
 
-    for (let key of LEGACY_REMOVED_EMPTY_PREFS) {
+    for (let key of [...LEGACY_REMOVED_EMPTY_PREFS, ...LACUNA_ENDPOINT_URL_PREFS]) {
       try {
         if (
           Services.prefs.prefHasUserValue(key) &&
@@ -616,15 +608,30 @@ export const LacunaPrefsMigration = {
           Services.prefs.prefHasUserValue(k) &&
           Services.prefs.getStringPref(k, "") === ""
       );
+    let hasMigVer = Services.prefs.prefHasUserValue(MIGRATION_VERSION_PREF);
+    let needsUpgrade =
+      hasMigVer &&
+      Services.prefs.getIntPref(MIGRATION_VERSION_PREF, 0) < MIGRATION_VERSION;
+    let hasLegacyEndpointUrls =
+      (!hasMigVer || needsUpgrade) &&
+      LACUNA_ENDPOINT_URL_PREFS.some(
+        k =>
+          Services.prefs.prefHasUserValue(k) &&
+          Services.prefs.getStringPref(k, "") === ""
+      );
     let hasLegacyValues = Object.entries(LEGACY_REMOVED_VALUE_PREFS).some(
       ([k, badVal]) =>
         Services.prefs.prefHasUserValue(k) &&
         Services.prefs.getStringPref(k, "") === badVal
     );
-    let needsUpgrade =
-      Services.prefs.prefHasUserValue(MIGRATION_VERSION_PREF) &&
-      Services.prefs.getIntPref(MIGRATION_VERSION_PREF, 0) < MIGRATION_VERSION;
-    if (!hasLegacyMarker && !hasLegacyEmpty && !hasLegacyValues && !hasLegacyFxa && !needsUpgrade) {
+    if (
+      !hasLegacyMarker &&
+      !hasLegacyEmpty &&
+      !hasLegacyValues &&
+      !hasLegacyFxa &&
+      !hasLegacyEndpointUrls &&
+      !needsUpgrade
+    ) {
       return null;
     }
     let result = this.cleanRedundantAndLegacyPrefs({ save: false });
@@ -638,6 +645,7 @@ export const LacunaPrefsMigration = {
       ...LACUNA_DEFAULT_PREF_KEYS,
       ...LACUNA_EXTRA_RESET_KEYS,
       ...LACUNA_FXA_URL_PREFS,
+      ...LACUNA_ENDPOINT_URL_PREFS,
       ...LEGACY_REMOVED_EMPTY_PREFS,
       ...Object.keys(LEGACY_REMOVED_VALUE_PREFS),
       LEGACY_TEMPLATE_MARKER_PREF,

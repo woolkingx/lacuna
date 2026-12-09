@@ -1,0 +1,11 @@
+{
+  "description": "Privacy and anti-download preferences for Toolkit ModelHub (toolkit/components/ml)",
+  "category": "ml",
+  "directory": "142-toolkit",
+  "preferences": {
+    "patch.toolkit.ml.enabled": {
+      "value": true,
+      "description": "Blocks machine-learning model downloads and remote owner icons."
+    }
+  }
+}

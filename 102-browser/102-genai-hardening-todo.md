@@ -4,8 +4,9 @@ directory: browser
 module: genai-hardening
 status: patch_created
 patch_file: 102-genai-hardening.patch
-last_updated: 2026-12-03T20:22:00+08:00
+last_updated: 2026-12-08T22:40:00+08:00
 patch_created: 2026-10-29
+patch_updated: 2026-12-08
 ---
 
 # 102-browser-genai-hardening
@@ -18,8 +19,9 @@ patch_created: 2026-10-29
 ## 2026-10-29 Act handoff
 
 - Owner goal: disable AI/ML entrypoints, autonomous initialization, model/metadata acquisition and inference; ordinary browser functions remain outside the AI shutdown.
+- **2026-12-08 (Batch 5 `OPT-15`):** Added `"browser.ml.chat.enabled": false` to `102-browser/102-browser-prefs.json` and moved `toolkit/components/ml/content/ModelHub.sys.mjs` (`patch.toolkit.ml.enabled`) into dedicated `142-toolkit/142-toolkit-ml.{patch,prefs.json,todo.md}` so `102-genai-hardening.patch` owns strictly the 8 `browser/components/{aiwindow,genai}/*` files under `102-browser/`.
 - Plan: [AI/ML hardening Act Plan](../docs/plan/2026-10-29-esr-153-ai-ml-hardening-act-plan.md). `102-browser-prefs.json` and `200-ui/distribution/policies.json` have scoped AI controls; policy `AIControls.Default=blocked/locked` includes translations. Effective delivery and runtime are not yet verified.
-- `102-genai-hardening.patch` was generated from the actual nine-file ESR-153 source diff; source was then restored byte-for-byte to pre-edit backups and the artifact passed forward applicability. It is **not applied**; `audit_pending` remains until review/integration. Patch controls: `patch.browser.genai-hardening.enabled` and `patch.toolkit.ml.enabled`, true/missing enables protection.
+- `102-genai-hardening.patch` targets the 8 `browser/components/{aiwindow,genai}/*` files (with `ModelHub.sys.mjs` split to `142-toolkit/142-toolkit-ml.patch`). Patch controls: `patch.browser.genai-hardening.enabled` (in `102-browser-prefs.json`) and `patch.toolkit.ml.enabled` (in `142-toolkit-ml-prefs.json`), true/missing enables protection.
 - Shared owners: [translations](102-translations-todo.md), [PDF AI](../142-toolkit/142-pdfjs-todo.md), [RemoteSettings](../134-services/134-remotesettings-todo.md), [model management](../112-extensions/112-aboutaddons-todo.md). Handoffs do not claim their patches are integrated. Existing profile and in-flight behavior, generated template, build and network acceptance remain open.
 
 ## Conclusion

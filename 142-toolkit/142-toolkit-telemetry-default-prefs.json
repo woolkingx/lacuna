@@ -1,0 +1,11 @@
+{
+  "description": "Forces toolkit.telemetry.enabled default OFF and locked regardless of build channel or officiality",
+  "category": "telemetry",
+  "directory": "142-toolkit",
+  "preferences": {
+    "patch.telemetry.default.enabled": {
+      "value": true,
+      "description": "Locks toolkit.telemetry.enabled default to false across all channels and build types (re-evaluated after profile prefs load; restart required)."
+    }
+  }
+}

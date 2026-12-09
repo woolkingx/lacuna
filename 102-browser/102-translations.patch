@@ -45,3 +45,27 @@ index b3ffca79af8..014dcf3879c 100644
    },
  
    initPrimaryBrowserLanguageUI() {
+diff --git a/browser/components/preferences/translations.js b/browser/components/preferences/translations.js
+index c1f37f2dc90..db5928261d6 100644
+--- a/browser/components/preferences/translations.js
++++ b/browser/components/preferences/translations.js
+@@ -452,6 +452,19 @@ const TranslationsSettings = {
+       return;
+     }
+ 
++    // LACUNA PATCH: Skip translations RemoteSettings sync when disabled via pref
++    if (!Services.prefs.getBoolPref("browser.translations.enable", true)) {
++      this.elements.alwaysTranslateLanguagesSelect.disabled = true;
++      this.elements.alwaysTranslateLanguagesButton.disabled = true;
++      this.elements.neverTranslateLanguagesSelect.disabled = true;
++      this.elements.neverTranslateLanguagesButton.disabled = true;
++      this.elements.downloadLanguagesSelect.disabled = true;
++      this.setDownloadLanguageButtonDisabledState(true);
++      this.dispatchInitializedTestEvent();
++      return;
++    }
++    // END LACUNA PATCH
++
+     try {
+       this.numberFormatter = null;
+       this.languageDisplayNames =

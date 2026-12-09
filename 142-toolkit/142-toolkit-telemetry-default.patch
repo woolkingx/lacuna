@@ -1,72 +1,50 @@
 diff --git a/modules/libpref/Preferences.cpp b/modules/libpref/Preferences.cpp
-index b6200c23171..290e1e09529 100644
+index b6200c23171..9a57b764be0 100644
 --- a/modules/libpref/Preferences.cpp
 +++ b/modules/libpref/Preferences.cpp
-@@ -3846,24 +3846,9 @@ static const char kChannelPref[] = "app.update.channel";
+@@ -3846,6 +3846,12 @@ static const char kChannelPref[] = "app.update.channel";
  #ifdef MOZ_WIDGET_ANDROID
  
  static Maybe<bool> TelemetryPrefValue() {
--  // Leave it unchanged if it's already set.
--  // XXX: how could it already be set?
--  if (Preferences::GetType(kTelemetryPref) != nsIPrefBranch::PREF_INVALID) {
--    return Nothing();
--  }
--
--  // Determine the correct default for toolkit.telemetry.enabled. If this
--  // build has MOZ_TELEMETRY_ON_BY_DEFAULT *or* we're on the beta channel,
--  // telemetry is on by default, otherwise not. This is necessary so that
--  // beta users who are testing final release builds don't flipflop defaults.
--#  ifdef MOZ_TELEMETRY_ON_BY_DEFAULT
--  return Some(true);
--#  else
--  nsAutoCString channelPrefValue;
--  (void)Preferences::GetCString(kChannelPref, channelPrefValue,
--                                PrefValueKind::Default);
--  return Some(channelPrefValue.EqualsLiteral("beta"));
--#  endif
-+  // LACUNA PATCH: Force telemetry default to OFF at compile time
-+  return Some(false);
++  // LACUNA PATCH: Force telemetry default OFF via patch switch (keeps upstream logic)
++  if (Preferences::GetBool("patch.telemetry.default.enabled", true)) {
++    return Some(false);
++  }
 +  // END LACUNA PATCH
- }
- 
- /* static */
-@@ -3880,37 +3865,9 @@ void Preferences::SetupTelemetryPref() {
++
+   // Leave it unchanged if it's already set.
+   // XXX: how could it already be set?
+   if (Preferences::GetType(kTelemetryPref) != nsIPrefBranch::PREF_INVALID) {
+@@ -3880,6 +3886,12 @@ void Preferences::SetupTelemetryPref() {
  #else  // !MOZ_WIDGET_ANDROID
  
  static bool TelemetryPrefValue() {
--  // For platforms with Unified Telemetry (here meaning not-Android),
--  // toolkit.telemetry.enabled determines whether we send "extended" data.
--  // We only want extended data from pre-release channels due to size.
--
--  constexpr auto channel = MOZ_STRINGIFY(MOZ_UPDATE_CHANNEL) ""_ns;
--
--  // Easy cases: Nightly, Aurora, Beta.
--  if (channel.EqualsLiteral("nightly") || channel.EqualsLiteral("aurora") ||
--      channel.EqualsLiteral("beta")) {
--    return true;
--  }
--
--#  ifndef MOZILLA_OFFICIAL
--  // Local developer builds: non-official builds on the "default" channel.
--  if (channel.EqualsLiteral("default")) {
--    return true;
--  }
--#  endif
--
--  // Release Candidate builds: builds that think they are release builds, but
--  // are shipped to beta users.
--  if (channel.EqualsLiteral("release")) {
--    nsAutoCString channelPrefValue;
--    (void)Preferences::GetCString(kChannelPref, channelPrefValue,
--                                  PrefValueKind::Default);
--    if (channelPrefValue.EqualsLiteral("beta")) {
--      return true;
--    }
--  }
--
-+  // LACUNA PATCH: Force telemetry default to OFF at compile time
-   return false;
++  // LACUNA PATCH: Force telemetry default OFF via patch switch (keeps upstream logic)
++  if (Preferences::GetBool("patch.telemetry.default.enabled", true)) {
++    return false;
++  }
 +  // END LACUNA PATCH
- }
++
+   // For platforms with Unified Telemetry (here meaning not-Android),
+   // toolkit.telemetry.enabled determines whether we send "extended" data.
+   // We only want extended data from pre-release channels due to size.
+@@ -3917,6 +3929,9 @@ static bool TelemetryPrefValue() {
+ void Preferences::SetupTelemetryPref() {
+   MOZ_ASSERT(XRE_IsParentProcess());
  
- /* static */
++  // LACUNA PATCH: Unlock before SetBool so InitializeUserPrefs() can re-evaluate user toggle
++  (void)Preferences::Unlock(kTelemetryPref);
++  // END LACUNA PATCH
+   Preferences::SetBool(kTelemetryPref, TelemetryPrefValue(),
+                        PrefValueKind::Default);
+   Preferences::Lock(kTelemetryPref);
+@@ -4201,6 +4216,9 @@ void Preferences::InitializeUserPrefs() {
+ 
+   nsCOMPtr<nsIFile> prefsFile = sPreferences->ReadSavedPrefs();
+   sPreferences->ReadUserOverridePrefs();
++  // LACUNA PATCH: Re-evaluate telemetry default gate once user prefs.js / user.js are loaded
++  SetupTelemetryPref();
++  // END LACUNA PATCH
+ 
+   sPreferences->mDirty = false;
+ 

@@ -16,13 +16,14 @@ import json
 import os
 from pathlib import Path
 
+from pref_common import iter_prefs_json_files
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 OUTPUT_DIR = os.path.join(REPO_ROOT, "200-ui")
-EXCLUDE_DIRS = {".cleanup", ".backup", ".trash", ".git", "__pycache__"}
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -78,7 +79,7 @@ LABEL_OVERRIDES = {
     "privacy.fingerprintingProtection.overrides":           "Fingerprinting Protection Overrides",
     "extensions.blocklist.enabled":                         "Extension Blocklist (Native Switch)",
     "identity.fxaccounts.enabled":                          "Firefox Accounts & Sync (Native Switch: false = disabled)",
-    "patch.browser.profiles.enabled":                       "Selectable Profiles & Shared DB (Keep Off)",
+    "patch.browser.profiles.enabled":                       "Block Selectable Profiles & Shared SQLite DB",
     "patch.browser.region.hardcoded":                       "Hardcoded Region Code",
     "patch.ui.preferences.sync.hide":                       "Hide Account & Sync Settings (When Disabled)",
     "patch.ui.preferences.passwords.hide":                  "Hide Passwords & Autofill Settings (When Disabled)",
@@ -163,16 +164,7 @@ def parse_prefs():
     entries = []
     seen = set()
     repo = Path(REPO_ROOT)
-
-    matched = []
-    for root, dirs, files_in_dir in os.walk(repo):
-        dirs[:] = sorted(
-            d for d in dirs if d not in EXCLUDE_DIRS and not d.startswith(".")
-        )
-        for fname in sorted(files_in_dir):
-            if fname.endswith("prefs.json"):
-                matched.append(Path(root) / fname)
-    files = sorted(matched)
+    files = iter_prefs_json_files(repo)
 
     for path in files:
         try:

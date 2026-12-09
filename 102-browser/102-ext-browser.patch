@@ -1,91 +1,84 @@
 diff --git a/browser/components/extensions/parent/ext-browser.js b/browser/components/extensions/parent/ext-browser.js
-index 849caa92d78..5d924c3d722 100644
+index 849caa92d78..663b4dfd46f 100644
 --- a/browser/components/extensions/parent/ext-browser.js
 +++ b/browser/components/extensions/parent/ext-browser.js
-@@ -1161,6 +1161,17 @@ class Window extends WindowBase {
+@@ -27,6 +27,22 @@ function isPrivateTab(nativeTab) {
+   return PrivateBrowsingUtils.isBrowserPrivate(nativeTab.linkedBrowser);
+ }
+ 
++// LACUNA PATCH: Consolidate window/tabbrowser guard across Window & TabManager
++function _lacunaShouldGuardWindow(target, requireTabBrowser = true) {
++  if (
++    !Services.prefs.getBoolPref(
++      "patch.browser.ext_browser.window_guard.enabled",
++      true
++    )
++  ) {
++    return false;
++  }
++  return requireTabBrowser
++    ? !target?.gBrowserInit || !target?.gBrowser
++    : !target?.documentGlobal?.gBrowserInit;
++}
++// END LACUNA PATCH
++
+ /* eslint-disable mozilla/balanced-listeners */
+ extensions.on("uninstalling", (msg, extension) => {
+   if (extension.uninstallURL) {
+@@ -1161,6 +1177,11 @@ class Window extends WindowBase {
    }
  
    *getTabs() {
 +    // LACUNA PATCH: Guard non-tabbrowser or transient windows missing gBrowserInit/gBrowser
-+    if (
-+      Services.prefs.getBoolPref(
-+        "patch.browser.ext_browser.window_guard.enabled",
-+        true
-+      ) &&
-+      (!this.window.gBrowserInit || !this.window.gBrowser)
-+    ) {
++    if (_lacunaShouldGuardWindow(this.window)) {
 +      return;
 +    }
 +    // END LACUNA PATCH
      // A new window is being opened and it is adopting an existing tab, we return
      // an empty iterator here because there should be no other tabs to return during
      // that duration (See Bug 1458918 for a rationale).
-@@ -1179,6 +1190,17 @@ class Window extends WindowBase {
+@@ -1179,6 +1200,11 @@ class Window extends WindowBase {
    }
  
    *getHighlightedTabs() {
 +    // LACUNA PATCH: Guard non-tabbrowser or transient windows missing gBrowserInit/gBrowser
-+    if (
-+      Services.prefs.getBoolPref(
-+        "patch.browser.ext_browser.window_guard.enabled",
-+        true
-+      ) &&
-+      (!this.window.gBrowserInit || !this.window.gBrowser)
-+    ) {
++    if (_lacunaShouldGuardWindow(this.window)) {
 +      return;
 +    }
 +    // END LACUNA PATCH
      let { tabManager } = this.extension;
      for (let nativeTab of this.window.gBrowser.selectedTabs) {
        let tab = tabManager.getWrapper(nativeTab);
-@@ -1189,6 +1211,17 @@ class Window extends WindowBase {
+@@ -1189,6 +1215,11 @@ class Window extends WindowBase {
    }
  
    get activeTab() {
 +    // LACUNA PATCH: Guard non-tabbrowser or transient windows missing gBrowserInit/gBrowser
-+    if (
-+      Services.prefs.getBoolPref(
-+        "patch.browser.ext_browser.window_guard.enabled",
-+        true
-+      ) &&
-+      (!this.window.gBrowserInit || !this.window.gBrowser)
-+    ) {
++    if (_lacunaShouldGuardWindow(this.window)) {
 +      return null;
 +    }
 +    // END LACUNA PATCH
      let { tabManager } = this.extension;
  
      // A new window is being opened and it is adopting a tab, and we do not create
-@@ -1202,6 +1235,17 @@ class Window extends WindowBase {
+@@ -1202,6 +1233,11 @@ class Window extends WindowBase {
    }
  
    getTabAtIndex(index) {
 +    // LACUNA PATCH: Guard non-tabbrowser or transient windows missing gBrowserInit/gBrowser
-+    if (
-+      Services.prefs.getBoolPref(
-+        "patch.browser.ext_browser.window_guard.enabled",
-+        true
-+      ) &&
-+      (!this.window.gBrowserInit || !this.window.gBrowser)
-+    ) {
++    if (_lacunaShouldGuardWindow(this.window)) {
 +      return undefined;
 +    }
 +    // END LACUNA PATCH
      let nativeTab = this.window.gBrowser.tabs[index];
      if (nativeTab) {
        return this.extension.tabManager.getWrapper(nativeTab);
-@@ -1285,6 +1329,17 @@ class TabManager extends TabManagerBase {
+@@ -1285,6 +1321,11 @@ class TabManager extends TabManagerBase {
    }
  
    getWrapper(nativeTab) {
 +    // LACUNA PATCH: Guard tabs lacking documentGlobal.gBrowserInit
-+    if (
-+      Services.prefs.getBoolPref(
-+        "patch.browser.ext_browser.window_guard.enabled",
-+        true
-+      ) &&
-+      !nativeTab?.documentGlobal?.gBrowserInit
-+    ) {
++    if (_lacunaShouldGuardWindow(nativeTab, false)) {
 +      return undefined;
 +    }
 +    // END LACUNA PATCH

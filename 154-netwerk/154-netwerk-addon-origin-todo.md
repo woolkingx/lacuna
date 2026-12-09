@@ -4,7 +4,7 @@ directory: netwerk
 module: addon-origin
 status: patch_created
 patch_file: 154-netwerk-addon-origin.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:25:00+08:00
 patch_created: 2026-03-12
 ---
 
@@ -14,7 +14,8 @@ patch_created: 2026-03-12
 
 - Patch: 154-netwerk-addon-origin.patch
 - Prefs: 154-netwerk-addon-origin-prefs.json
-- Extensions leak unique `moz-extension://<UUID>` in Origin headers, enabling cross-site tracking. Patch adds 4-mode behavior control in `nsHttpChannel::SetOriginHeader()`: mode 0 (null, default) = `Origin: null`; mode 1 (strip) = remove header; mode 2 (keep) = Firefox default; mode 3 (scramble) = random UUID per request. Pref: `network.http.addonOriginBehavior` (uint, default: 0). Covers both existing-header and new-header code paths.
+- Extensions leak unique `moz-extension://<UUID>` in Origin headers, enabling cross-site tracking. Patch consolidates 4-mode behavior control (`0`=null, `1`=strip, `2`=keep, `3`=scramble) into `ResolveAddonOriginHeader()` for both existing-header and new-header paths in `nsHttpChannel::SetOriginHeader()`, while preserving Referrer-Policy `"null"` decisions (`originURI == nullptr`). Pref: `network.http.addonOriginBehavior` (`uint`, default `0`, retained for config compatibility).
+- **2026-12-08 (Batch 3 `OPT-08`):** Extracted shared `ResolveAddonOriginHeader()` helper eliminating the duplicated 4-mode `switch`/UUID logic and fixed the existing-header path so `originURI == nullptr` (Referrer-Policy `"null"`) is never overwritten by `existingHeader` re-parsing.
 
 ## Changelog
 

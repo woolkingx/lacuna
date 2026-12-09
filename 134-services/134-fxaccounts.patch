@@ -1,3 +1,22 @@
+diff --git a/services/fxaccounts/FxAccounts.sys.mjs b/services/fxaccounts/FxAccounts.sys.mjs
+index 6d40632082b..6464e90ff6e 100644
+--- a/services/fxaccounts/FxAccounts.sys.mjs
++++ b/services/fxaccounts/FxAccounts.sys.mjs
+@@ -690,6 +690,14 @@ export class FxAccounts {
+    * async can work without modification of the call-sites.
+    */
+   static canConnectAccount() {
++    // LACUNA PATCH: Block FxA account connection when disabled
++    if (
++      Services.prefs.getBoolPref("patch.services.fxaccounts.enabled", true) ||
++      !Services.prefs.getBoolPref("identity.fxaccounts.enabled", false)
++    ) {
++      return Promise.resolve(false);
++    }
++    // END LACUNA PATCH
+     return Promise.resolve(!lazy.mpLocked() || lazy.ensureMPUnlocked());
+   }
+ 
 diff --git a/services/fxaccounts/FxAccountsConfig.sys.mjs b/services/fxaccounts/FxAccountsConfig.sys.mjs
 index a62e4d5e28e..47d383f126d 100644
 --- a/services/fxaccounts/FxAccountsConfig.sys.mjs

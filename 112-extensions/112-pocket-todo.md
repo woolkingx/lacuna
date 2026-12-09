@@ -2,8 +2,8 @@
 number: 112
 directory: extensions
 module: pocket
-status: prefs_only
-last_updated: 2026-10-15T15:49:25+08:00
+status: no_patch_needed
+last_updated: 2026-12-08T22:15:00+08:00
 ---
 
 # 112-extensions-pocket
@@ -11,8 +11,8 @@ last_updated: 2026-10-15T15:49:25+08:00
 ## Conclusion
 
 - Patch: none
-- Prefs: 112-pocket-prefs.json
-- Pocket integration disabled via `extensions.pocket.enabled = false`. No source patch needed; native pref fully disables the feature.
+- Prefs: none (`112-pocket-prefs.json` retired 2026-12-08 to `.trash/opt-batch-1-20261208/`: `extensions.pocket.enabled` removed upstream in ESR 153)
+- Pocket was retired upstream in ESR 153 (`extensions.pocket.enabled` no longer exists in `StaticPrefList.yaml` or runtime code). No source patch or pref entry needed.
 
 ### 2026-10-15 - ESR 153 Non-Audit Inspection Notes
 

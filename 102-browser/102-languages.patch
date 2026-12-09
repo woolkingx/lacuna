@@ -1,0 +1,183 @@
+diff --git a/browser/components/preferences/config/languages.mjs b/browser/components/preferences/config/languages.mjs
+index 7dd8ff65d59..748aa86792f 100644
+--- a/browser/components/preferences/config/languages.mjs
++++ b/browser/components/preferences/config/languages.mjs
+@@ -390,20 +390,62 @@ class BrowserLanguageRemoteLocalesSetting extends Preferences.AsyncSetting {
+   #cache = null;
+ 
+   #languagesLoaded = false;
++  #loading = false;
++  #hasLoaded = false;
++
++  get loading() {
++    return this.#loading;
++  }
++
++  get hasLoaded() {
++    return this.#hasLoaded;
++  }
++
++  reload() {
++    if (this.#loading) {
++      return;
++    }
++    this.#cache = null;
++    this.#languagesLoaded = true;
++    this.#loading = true;
++    this.emitChange();
++  }
+ 
+   setup() {
+     this.#multilingualDownloadEnabled.on("change", this.emitChange);
+     /** @param {CustomEvent} e */
+     const onPaneshown = e => {
+       if (e.detail.category == "paneLanguages") {
++        // LACUNA PATCH: Defer remote langpack fetch until manual update button click
++        if (
++          Services.prefs.getBoolPref(
++            "patch.browser.languages.manual_remote.enabled",
++            true
++          )
++        ) {
++          return;
++        }
+         this.#languagesLoaded = true;
+         this.emitChange();
+         window.removeEventListener("paneshown", onPaneshown);
+       }
+     };
++    const onManualPrefChange = () => {
++      this.emitChange();
++    };
+     window.addEventListener("paneshown", onPaneshown);
+-    return () =>
++    Services.prefs.addObserver(
++      "patch.browser.languages.manual_remote.enabled",
++      onManualPrefChange
++    );
++    return () => {
+       this.#multilingualDownloadEnabled.off("change", this.emitChange);
++      window.removeEventListener("paneshown", onPaneshown);
++      Services.prefs.removeObserver(
++        "patch.browser.languages.manual_remote.enabled",
++        onManualPrefChange
++      );
++    };
+   }
+ 
+   /** @type {RemoteLocale[]} */
+@@ -423,10 +465,12 @@ class BrowserLanguageRemoteLocalesSetting extends Preferences.AsyncSetting {
+   }
+ 
+   async #fetch() {
++    this.#loading = true;
+     try {
+       let langpacks = /** @type {Langpack[]} */ (
+         await LangPackMatcher.mockable.getAvailableLangpacks()
+       );
++      this.#hasLoaded = true;
+       return Multilingual.localizeArray(
+         langpacks,
+         langpack => langpack.target_locale,
+@@ -440,11 +484,69 @@ class BrowserLanguageRemoteLocalesSetting extends Preferences.AsyncSetting {
+     } catch (e) {
+       console.error("Failed to fetch remote language packs:", e);
+       return [];
++    } finally {
++      this.#loading = false;
+     }
+   }
+ }
+ Preferences.addSetting(BrowserLanguageRemoteLocalesSetting);
+ 
++/**
++ * @param {Setting} remoteLocalesSetting
++ * @returns {BrowserLanguageRemoteLocalesSetting}
++ */
++function unwrapRemoteLocalesSetting(remoteLocalesSetting) {
++  return /** @type {BrowserLanguageRemoteLocalesSetting} */ (
++    /** @type {unknown} */ (
++      /** @type {AsyncSettingHandler} */ (remoteLocalesSetting.config)
++        .asyncSetting
++    )
++  );
++}
++
++Preferences.addSetting({
++  id: "browserLanguageRemoteUpdate",
++  deps: [
++    "browserLanguages",
++    "multilingualDownloadEnabled",
++    "browserLanguageRemoteLocales",
++  ],
++  visible({ browserLanguages, multilingualDownloadEnabled }) {
++    return (
++      Boolean(browserLanguages.visible) &&
++      Boolean(multilingualDownloadEnabled.value) &&
++      Services.prefs.getBoolPref(
++        "patch.browser.languages.manual_remote.enabled",
++        true
++      )
++    );
++  },
++  disabled({ browserLanguageRemoteLocales }) {
++    return unwrapRemoteLocalesSetting(browserLanguageRemoteLocales).loading;
++  },
++  getControlConfig(config, { browserLanguageRemoteLocales }) {
++    let remoteLocales = unwrapRemoteLocalesSetting(browserLanguageRemoteLocales);
++    let l10nId = "browser-languages-remote-update";
++    if (remoteLocales.loading) {
++      l10nId = "browser-languages-remote-loading";
++    } else if (remoteLocales.hasLoaded) {
++      l10nId = "browser-languages-remote-refresh";
++    }
++    return {
++      ...config,
++      l10nId,
++    };
++  },
++  onUserClick(e, { browserLanguageRemoteLocales }, setting) {
++    let remoteLocales = unwrapRemoteLocalesSetting(browserLanguageRemoteLocales);
++    if (remoteLocales.loading) {
++      return;
++    }
++    remoteLocales.reload();
++    setting.onChange();
++  },
++});
++
+ class BrowserLanguagePreferredSetting extends Preferences.AsyncSetting {
+   static id = "browserLanguagePreferred";
+ 
+@@ -856,6 +958,12 @@ SettingGroupManager.registerGroups({
+         l10nId: "browser-language-preferred-label",
+         control: "moz-select",
+       },
++      {
++        id: "browserLanguageRemoteUpdate",
++        l10nId: "browser-languages-remote-update",
++        control: "moz-button",
++        iconSrc: "chrome://global/skin/icons/reload.svg",
++      },
+       {
+         id: "browserLanguageFallback",
+         l10nId: "browser-language-fallback-label",
+diff --git a/browser/locales/en-US/browser/preferences/languages.ftl b/browser/locales/en-US/browser/preferences/languages.ftl
+index b008a4874a6..cfe8f41be1e 100644
+--- a/browser/locales/en-US/browser/preferences/languages.ftl
++++ b/browser/locales/en-US/browser/preferences/languages.ftl
+@@ -71,3 +71,14 @@ browser-languages-installed-label = Installed languages
+ browser-languages-available-label = Available languages
+ 
+ browser-languages-error = { -brand-short-name } can’t update your languages right now. Check that you are connected to the internet or try again.
++
++browser-languages-remote-update =
++    .label = Check for more languages
++    .tooltiptext = Check Mozilla Add-ons for downloadable language packs
++
++browser-languages-remote-loading =
++    .label = Checking for languages…
++
++browser-languages-remote-refresh =
++    .label = Update language list
++    .tooltiptext = Refresh downloadable language packs from Mozilla Add-ons

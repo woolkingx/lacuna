@@ -1,5 +1,5 @@
 diff --git a/browser/base/content/browser-sync.js b/browser/base/content/browser-sync.js
-index 68c39b371ae..cbf397dae22 100644
+index 68c39b371ae..4908ff43a6f 100644
 --- a/browser/base/content/browser-sync.js
 +++ b/browser/base/content/browser-sync.js
 @@ -482,6 +482,25 @@ var gSync = {
@@ -28,12 +28,16 @@ index 68c39b371ae..cbf397dae22 100644
    get log() {
      if (!this._log) {
        const { Log } = ChromeUtils.importESModule(
-@@ -1680,10 +1699,13 @@ var gSync = {
+@@ -1680,10 +1699,18 @@ var gSync = {
    },
  
    async openSignInAgainPage(entryPoint) {
--    if (!(await FxAccounts.canConnectAccount())) {
-+    if (!(await FxAccounts.canConnectAccount()) || this._isFxACallerGuarded()) {
++    // LACUNA PATCH: Short-circuit before canConnectAccount/MP prompt when guarded
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
++    // END LACUNA PATCH
+     if (!(await FxAccounts.canConnectAccount())) {
        return;
      }
      const url = await FxAccounts.config.promiseConnectAccountURI(entryPoint);
@@ -43,7 +47,7 @@ index 68c39b371ae..cbf397dae22 100644
      switchToTabHavingURI(url, true, {
        replaceQueryString: true,
        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-@@ -1691,7 +1713,13 @@ var gSync = {
+@@ -1691,7 +1718,13 @@ var gSync = {
    },
  
    async openDevicesManagementPage(entryPoint) {
@@ -57,7 +61,7 @@ index 68c39b371ae..cbf397dae22 100644
      switchToTabHavingURI(url, true, {
        replaceQueryString: true,
        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-@@ -1699,7 +1727,13 @@ var gSync = {
+@@ -1699,7 +1732,13 @@ var gSync = {
    },
  
    async openConnectAnotherDevice(entryPoint) {
@@ -71,15 +75,19 @@ index 68c39b371ae..cbf397dae22 100644
      openTrustedLinkIn(url, "tab");
    },
  
-@@ -1766,13 +1800,16 @@ var gSync = {
+@@ -1766,6 +1805,11 @@ var gSync = {
    },
  
    async openFxAEmailFirstPage(entryPoint, extraParams = {}) {
--    if (!(await FxAccounts.canConnectAccount())) {
-+    if (!(await FxAccounts.canConnectAccount()) || this._isFxACallerGuarded()) {
++    // LACUNA PATCH: Short-circuit before canConnectAccount/MP prompt when guarded
++    if (this._isFxACallerGuarded()) {
++      return;
++    }
++    // END LACUNA PATCH
+     if (!(await FxAccounts.canConnectAccount())) {
        return;
      }
-     const url = await FxAccounts.config.promiseConnectAccountURI(
+@@ -1773,6 +1817,9 @@ var gSync = {
        entryPoint,
        extraParams
      );
@@ -89,7 +97,7 @@ index 68c39b371ae..cbf397dae22 100644
      switchToTabHavingURI(url, true, { replaceQueryString: true });
    },
  
-@@ -1785,7 +1822,13 @@ var gSync = {
+@@ -1785,7 +1832,13 @@ var gSync = {
    },
  
    async openFxAManagePage(entryPoint) {
@@ -103,7 +111,7 @@ index 68c39b371ae..cbf397dae22 100644
      switchToTabHavingURI(url, true, { replaceQueryString: true });
    },
  
-@@ -2228,9 +2271,15 @@ var gSync = {
+@@ -2228,9 +2281,15 @@ var gSync = {
      connectPhoneMenuItem.addEventListener(
        "command",
        async () => {
@@ -119,15 +127,19 @@ index 68c39b371ae..cbf397dae22 100644
          switchToTabHavingURI(uri, true, {});
        },
        true
-@@ -2731,13 +2780,16 @@ var gSync = {
+@@ -2731,6 +2790,11 @@ var gSync = {
        } else {
          // User doesn't have keys (third-party auth) - go to FxA to create password
          // This will request SCOPE_APP_SYNC so FxA knows to generate sync keys
--        if (!(await FxAccounts.canConnectAccount())) {
-+        if (!(await FxAccounts.canConnectAccount()) || this._isFxACallerGuarded()) {
++        // LACUNA PATCH: Short-circuit before canConnectAccount/MP prompt when guarded
++        if (this._isFxACallerGuarded()) {
++          return;
++        }
++        // END LACUNA PATCH
+         if (!(await FxAccounts.canConnectAccount())) {
            return;
          }
-         const url = await FxAccounts.config.promiseSetPasswordURI(
+@@ -2738,6 +2802,9 @@ var gSync = {
            entryPoint,
            extraParams
          );
@@ -137,7 +149,7 @@ index 68c39b371ae..cbf397dae22 100644
          switchToTabHavingURI(url, true, { replaceQueryString: true });
        }
      } catch (err) {
-@@ -2748,11 +2800,17 @@ var gSync = {
+@@ -2748,11 +2815,17 @@ var gSync = {
    },
  
    async signInToSync(sourceElement) {
@@ -155,7 +167,7 @@ index 68c39b371ae..cbf397dae22 100644
      switchToTabHavingURI(url, true, {});
    },
  
-@@ -2761,6 +2819,9 @@ var gSync = {
+@@ -2761,6 +2834,9 @@ var gSync = {
    },
  
    async openPairDevice(sourceElement) {
@@ -165,7 +177,7 @@ index 68c39b371ae..cbf397dae22 100644
      const entryPoint =
        this._getEntryPointForElement(sourceElement) === "fxa_app_menu"
          ? "send-tab-app-menu"
-@@ -2768,6 +2829,9 @@ var gSync = {
+@@ -2768,6 +2844,9 @@ var gSync = {
      const url = await FxAccounts.config.promisePairingURI({
        entrypoint: entryPoint,
      });

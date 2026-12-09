@@ -4,7 +4,7 @@ directory: browser
 module: window-title
 status: patch_created
 patch_file: 102-window-title.patch
-last_updated: 2026-12-03T20:22:00+08:00
+last_updated: 2026-12-08T22:15:00+08:00
 patch_created: 2026-12-03
 ---
 
@@ -12,7 +12,7 @@ patch_created: 2026-12-03
 
 ## Conclusion
 
-- Patch: `102-window-title.patch` (masks `contentTitle` in `browser/components/tabbrowser/content/tabbrowser.js` `getWindowTitleForBrowser` based on `patch.browser.window_title.generic`)
+- Patch: `102-window-title.patch` (masks `contentTitle` in `browser/components/tabbrowser/content/tabbrowser.js` `getWindowTitleForBrowser` based on `patch.browser.window_title.generic`; updated 2026-12-08 to fail-closed fallback `true` with `// LACUNA PATCH` markers)
 - Prefs: `102-window-title-prefs.json` (`patch.browser.window_title.generic = true`)
 - References the **Generic Window Titles** opt-in privacy feature added in Mullvad Browser 16.0 / Tor Browser 16.0 (based on ESR 153): fixes the window title bar to a generic string so other local applications or OS APIs cannot snoop on the currently browsed webpage via the window title.
 

@@ -4,9 +4,9 @@ directory: browser
 module: translations
 status: patch_created
 patch_file: 102-translations.patch
-last_updated: 2026-12-03T01:31:22+08:00
+last_updated: 2026-12-08T22:20:00+08:00
 patch_created: 2026-01-10
-patch_updated: 2026-12-03
+patch_updated: 2026-12-08
 security_audit: 2026-01-09
 ---
 
@@ -43,9 +43,10 @@ The user-approved AI/ML shutdown includes the independent TranslationsEngine, in
 
 Research provenance: [`2026-10-26-esr-153-102-translations-research-report.md`](../docs/report/2026-10-26-esr-153-102-translations-research-report.md)
 
-- Patch: 102-translations.patch (rebuilt for ESR 153 targeting `browser/components/preferences/main.js` `initTranslations()`)
+- Patch: `102-translations.patch` (rebuilt for ESR 153 targeting `browser/components/preferences/main.js` `initTranslations()` and `browser/components/preferences/translations.js` SRD `init()`)
 - Prefs: 102-translations-prefs.json (`"browser.translations.enable": false`)
-- **Decision:** `patch_created`. ESR 153 removed the legacy `browser.translations.enable=false` early return in `initTranslations()`, unconditionally calling `TranslationsState.create()` when opening Settings and triggering RemoteSettings `translations-models` sync. The rebuilt patch exits immediately when `browser.translations.enable == false` (completely disabling both automatic and click-triggered loading), and if manually enabled by the user, lazy-loads only on clicking `translations-manage-settings-button`. Because AI/Translations are completely disabled and no models are downloaded, no changes to the `TranslationsParent.sys.mjs` attachment cache contract are needed.
+- **Decision:** `patch_created`. ESR 153 removed the legacy `browser.translations.enable=false` early return in `initTranslations()`, unconditionally calling `TranslationsState.create()` when opening Settings and triggering RemoteSettings `translations-models` sync; additionally the Settings Redesign subpane (`translations.js` `init()`) calls `TranslationsParent.getSupportedLanguages()` without checking `browser.translations.enable`. The patch returns early on both entry points when `browser.translations.enable == false`, while preserving legacy button-click lazy loading when enabled.
+- **2026-12-08 (Batch 2 `OPT-04`):** Extended `102-translations.patch` to guard `browser/components/preferences/translations.js` `init()` before `TranslationsParent.getSupportedLanguages()` / `loadLanguageSizes()` / `refreshDownloadedLanguages()` when `!Services.prefs.getBoolPref("browser.translations.enable", true)`.
 
 ## Changelog
 

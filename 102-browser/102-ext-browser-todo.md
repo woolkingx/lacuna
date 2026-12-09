@@ -4,7 +4,7 @@ directory: browser
 module: ext-browser
 status: patch_created
 patch_file: 102-ext-browser.patch
-last_updated: 2026-12-07T20:45:00+08:00
+last_updated: 2026-12-08T22:20:00+08:00
 patch_created: 2026-12-07
 ---
 
@@ -14,12 +14,12 @@ patch_created: 2026-12-07
 
 - Patch: 102-ext-browser.patch
 - Prefs: patch.browser.ext_browser.window_guard.enabled (default true)
-- Guards `Window.prototype.{getTabs,getHighlightedTabs,activeTab,getTabAtIndex}` and `TabManager.prototype.getWrapper` in `browser/components/extensions/parent/ext-browser.js` when `this.window.gBrowserInit` / `gBrowser` or `nativeTab.documentGlobal.gBrowserInit` is undefined on non-tabbrowser or transient windows.
+- Guards `Window.prototype.{getTabs,getHighlightedTabs,activeTab,getTabAtIndex}` and `TabManager.prototype.getWrapper` in `browser/components/extensions/parent/ext-browser.js` via shared module helper `_lacunaShouldGuardWindow()` when `this.window.gBrowserInit` / `gBrowser` or `nativeTab.documentGlobal.gBrowserInit` is undefined on non-tabbrowser or transient windows.
 
 ## Audit
 
 ### Callchain summary
-- Upstream callers: WebExtensions querying tabs/windows (`toolkit/components/extensions/parent/ext-tabs-base.js:2306,2353,2360`) -> `ext-browser.js:1167,1183,1197,1205,1288`
+- Upstream callers: WebExtensions querying tabs/windows (`toolkit/components/extensions/parent/ext-tabs-base.js:2306,2353,2360`) -> `ext-browser.js:1179,1202,1217,1235,1323` (`_lacunaShouldGuardWindow` helper at `L31-43`)
 - Failure mode: Non-tabbrowser chrome windows (or transient windows before/after tabbrowser init) lack `gBrowserInit` and `gBrowser`, causing `TypeError: can't access property "isAdoptingTab", this.window.gBrowserInit is undefined`.
 
 ### Decision tree result

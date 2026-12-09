@@ -4,7 +4,7 @@ directory: dom
 module: sendbeacon
 status: patch_created
 patch_file: 110-dom-sendbeacon.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:20:00+08:00
 patch_created: 2026-03-12
 ---
 
@@ -12,9 +12,9 @@ patch_created: 2026-03-12
 
 ## Conclusion
 
-- Patch: 144-dom-sendbeacon.patch
-- Prefs: 144-dom-sendbeacon-prefs.json
-- `Navigator.sendBeacon()` sends analytics/telemetry data automatically (no user action). Patch inserts StaticPrefs guard in `SendBeaconInternal()` (Navigator.cpp) that returns `true` without opening any network connection. JS caller sees success; no data leaves the browser. Pref: `patch.dom.sendbeacon.enabled` (default: false). Also adds pref definition to StaticPrefList.yaml.
+- Patch: `110-dom-sendbeacon.patch`
+- Prefs: `110-dom-sendbeacon-prefs.json` (`patch.dom.sendbeacon.enabled = true`, fail-closed L2 C++ failsafe; paired with L1 `beacon.enabled = false` in `110-beacon-prefs.json`)
+- Two-tier `Navigator.sendBeacon()` defense (`OPT-12`): Layer 1 (`beacon.enabled = false`) hides the WebIDL API by default; Layer 2 (`110-dom-sendbeacon.patch`, StaticPrefs guard in `Navigator::SendBeaconInternal()`) returns mock `true` without opening any network connection whenever `SendBeaconInternal()` is reached (including when a user enables `beacon.enabled = true` for compatibility). `patch.dom.sendbeacon.enabled` is registered in `103-staticpreflist`.
 
 ## Changelog
 

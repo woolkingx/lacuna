@@ -22,7 +22,6 @@
     "browser.newtabpage.activity-stream.feeds.section.topstories": false,
     "browser.newtabpage.activity-stream.feeds.system.topstories": false,
     "browser.newtabpage.activity-stream.discoverystream.enabled": false,
-    "browser.newtabpage.activity-stream.discoverystream.merino-provider.enabled": false,
     "browser.newtabpage.activity-stream.discoverystream.merino-provider.ohttp.enabled": false,
     "browser.newtabpage.activity-stream.unifiedAds.adsFeed.enabled": false,
     "browser.newtabpage.activity-stream.unifiedAds.tiles.enabled": false,

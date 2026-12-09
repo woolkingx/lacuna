@@ -25,7 +25,7 @@ Both are bundled offline in [`200-ui/distribution/extensions/`](200-ui/distribut
 
 ### Use a release build
 
-Download the latest release (`v153.8.0-l3`) from [GitHub Releases](https://github.com/woolkingx/lacuna/releases) or [Codeberg Releases](https://codeberg.org/woolkingx/lacuna/releases). Unzip, then run `lacuna.exe` (Windows) or `lacuna` (Linux). Profile data lives in `data/` next to the binary (portable mode, no installer required).
+Download the latest release (`v153.8.0-l4`) from [GitHub Releases](https://github.com/woolkingx/lacuna/releases) or [Codeberg Releases](https://codeberg.org/woolkingx/lacuna/releases). Unzip, then run `lacuna.exe` (Windows) or `lacuna` (Linux). Profile data lives in `data/` next to the binary (portable mode, no installer required).
 
 ### Build from source
 
@@ -64,8 +64,8 @@ After `./mach clobber`, always re-run `python3 scripts/apply_patches.py` (all 4 
 
 ## Repository Structure
 
-- `[0-9]*/*-todo.md` — per-module audit records and decision history (116 modules across 20 active directories)
-- `[0-9]*/*.patch` — source patches applied to `firefox-esr-153.x/` (49 active `.patch` files)
+- `[0-9]*/*-todo.md` — per-module audit records and decision history (118 modules across 20 active directories)
+- `[0-9]*/*.patch` — source patches applied to `firefox-esr-153.x/` (51 active `.patch` files)
 - `[0-9]*/*-prefs.json` — domain pref definitions merged into [`100-custom/00-lacuna.js`](100-custom/00-lacuna.js) and [`100-custom/LacunaPrefsMigration.sys.mjs`](100-custom/LacunaPrefsMigration.sys.mjs)
 - [`200-ui/`](200-ui/) — Lacuna branding, Settings pane (`about:preferences#lacuna`), offline `policies.json`, and bundled `.xpi` extensions
 - [`201-portable/`](201-portable/) — always-on portable profile patch (`<exe_dir>/data/`)
@@ -91,4 +91,4 @@ The fundamental difference: configuration-only projects configure Firefox; Lacun
 
 ## Status
 
-Based on **Firefox ESR 153.8.0** (release: `v153.8.0-l3`). Windows x64 + Linux x64. **464** privacy prefs (**42** `patch.*` toggles in `*-prefs.json`), **49** active source patches across **116** audited modules (**20** active directories).
+Based on **Firefox ESR 153.8.0** (release: `v153.8.0-l4`). Windows x64 + Linux x64. **455** privacy prefs (**43** `patch.*` toggles in `*-prefs.json`), **51** active source patches across **118** audited modules (**20** active directories).

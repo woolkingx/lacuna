@@ -4,7 +4,7 @@ directory: extensions
 module: systemaddon
 status: patch_created
 patch_file: 112-systemaddon.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:15:00+08:00
 patch_created: 2026-01-11
 ---
 
@@ -13,7 +13,7 @@ patch_created: 2026-01-11
 ## Conclusion
 
 - Patch: 112-systemaddon.patch
-- Prefs: none
+- Prefs: `112-systemaddon-prefs.json` (`patch.extensions.systemaddon.enabled = true`, split from `112-locale-trigger-prefs.json` on 2026-12-08)
 - System addons auto-update from Mozilla servers without user action. Patch intercepts XPIInstall system addon update mechanism to prevent background downloads.
 
 ### 2026-12-02 - Decision Confirmed and Patch Rebuilt for ESR 153

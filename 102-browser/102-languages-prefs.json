@@ -1,0 +1,19 @@
+{
+  "description": "Manual remote language pack loading control in about:preferences#paneLanguages and about:welcome mismatch check suppression",
+  "category": "browser",
+  "directory": "102-browser",
+  "preferences": {
+    "patch.browser.languages.manual_remote.enabled": {
+      "value": true,
+      "description": "Defers remote language pack list fetches in about:preferences#paneLanguages until the user clicks the manual Update button after Preferred language."
+    },
+    "intl.multilingual.downloadEnabled": {
+      "value": true,
+      "description": "Keeps user-initiated remote language pack lookup and installation enabled across release and non-release channels when explicitly triggered."
+    },
+    "intl.multilingual.aboutWelcome.languageMismatchEnabled": {
+      "value": false,
+      "description": "Blocks automatic about:welcome onboarding language-mismatch queries to AMO via LangPackMatcher.negotiateLangPackForLanguageMismatch()."
+    }
+  }
+}

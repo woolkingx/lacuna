@@ -1,16 +1,7 @@
 diff --git a/third_party/application-services/components/remote_settings/src/client.rs b/third_party/application-services/components/remote_settings/src/client.rs
-index b951d45c0af..e849efc7b7c 100644
+index b951d45c0af..0a8044da816 100644
 --- a/third_party/application-services/components/remote_settings/src/client.rs
 +++ b/third_party/application-services/components/remote_settings/src/client.rs
-@@ -79,7 +79,7 @@ struct RemoteSettingsClientInner<C> {
- }
- 
- struct RemoteSettingsClientConfig {
--    server_url: BaseUrl,
-+    server_url: Option<BaseUrl>,
-     bucket_name: String,
-     context: Option<RemoteSettingsContext>,
- }
 @@ -299,6 +299,11 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
      /// If records are not present in storage this will normally return None.  Use `sync_if_empty =
      /// true` to change this behavior and perform a network request in this case.
@@ -97,124 +88,22 @@ index b951d45c0af..e849efc7b7c 100644
          let attachment = inner.api_client.fetch_attachment(&metadata.location)?;
  
          // Verify downloaded data
-@@ -569,7 +608,7 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
+@@ -640,6 +679,13 @@ impl ViaductApiClient {
  
-     pub fn update_config(
-         &self,
--        server_url: BaseUrl,
-+        server_url: Option<BaseUrl>,
-         bucket_name: String,
-         context: Option<RemoteSettingsContext>,
-     ) {
-@@ -584,7 +623,7 @@ impl<C: ApiClient> RemoteSettingsClient<C> {
- 
- impl RemoteSettingsClient<ViaductApiClient> {
-     pub fn new(
--        server_url: BaseUrl,
-+        server_url: Option<BaseUrl>,
-         bucket_name: String,
-         collection_name: String,
-         context: Option<RemoteSettingsContext>,
-@@ -600,7 +639,7 @@ impl RemoteSettingsClient<ViaductApiClient> {
- #[cfg_attr(test, mockall::automock)]
- pub trait ApiClient {
-     /// Create a new instance of the client
--    fn create(server_url: BaseUrl, bucket_name: String, collection_name: &str) -> Self;
-+    fn create(server_url: Option<BaseUrl>, bucket_name: String, collection_name: &str) -> Self;
- 
-     /// Get the Bucket URL for this client.
-     ///
-@@ -626,14 +665,22 @@ pub trait ApiClient {
- 
- /// Client for Remote settings API requests
- pub struct ViaductApiClient {
--    endpoints: RemoteSettingsEndpoints,
-+    // LACUNA PATCH: Option<RemoteSettingsEndpoints> prevents silent Prod fallback when URL is unset/invalid
-+    endpoints: Option<RemoteSettingsEndpoints>,
-+    fallback_collection_url: String,
-+    // END LACUNA PATCH
-     remote_state: RemoteState,
- }
- 
- impl ViaductApiClient {
--    fn new(base_url: BaseUrl, bucket_name: &str, collection_name: &str) -> Self {
-+    fn new(base_url: Option<BaseUrl>, bucket_name: &str, collection_name: &str) -> Self {
-         Self {
--            endpoints: RemoteSettingsEndpoints::new(&base_url, bucket_name, collection_name),
-+            endpoints: base_url
-+                .as_ref()
-+                .map(|url| RemoteSettingsEndpoints::new(url, bucket_name, collection_name)),
-+            fallback_collection_url: format!(
-+                "invalid://unconfigured/buckets/{bucket_name}/collections/{collection_name}"
-+            ),
-             remote_state: RemoteState::default(),
-         }
-     }
-@@ -659,16 +706,26 @@ impl ViaductApiClient {
- }
- 
- impl ApiClient for ViaductApiClient {
--    fn create(server_url: BaseUrl, bucket_name: String, collection_name: &str) -> Self {
-+    fn create(server_url: Option<BaseUrl>, bucket_name: String, collection_name: &str) -> Self {
-         Self::new(server_url, &bucket_name, collection_name)
-     }
- 
-     fn collection_url(&self) -> String {
--        self.endpoints.collection_url.to_string()
-+        match &self.endpoints {
-+            Some(endpoints) => endpoints.collection_url.to_string(),
-+            None => self.fallback_collection_url.clone(),
+     fn make_request(&mut self, url: Url) -> Result<Response> {
+         trace!("make_request: {url}");
++        // LACUNA PATCH: Refuse HTTP calls when BaseUrl uses invalid://unconfigured sentinel
++        if url.scheme() == "invalid" {
++            return Err(Error::ConfigError(
++                "Invalid or unconfigured Remote Settings server URL".into(),
++            ));
 +        }
-     }
++        // END LACUNA PATCH
+         self.remote_state.ensure_no_backoff()?;
  
-     fn fetch_changeset(&mut self, timestamp: Option<u64>) -> Result<ChangesetResponse> {
--        let mut url = self.endpoints.changeset_url.clone();
-+        let mut url = self
-+            .endpoints
-+            .as_ref()
-+            .ok_or_else(|| {
-+                Error::ConfigError("Invalid or unconfigured Remote Settings server URL".into())
-+            })?
-+            .changeset_url
-+            .clone();
-         // 0 is used as an arbitrary value for `_expected` because the current implementation does
-         // not leverage push timestamps or polling from the monitor/changes endpoint. More
-         // details:
-@@ -696,8 +753,18 @@ impl ApiClient for ViaductApiClient {
-         let attachments_base_url = match &self.remote_state.attachments_base_url {
-             Some(attachments_base_url) => attachments_base_url.to_owned(),
-             None => {
-+                let root_url = self
-+                    .endpoints
-+                    .as_ref()
-+                    .ok_or_else(|| {
-+                        Error::ConfigError(
-+                            "Invalid or unconfigured Remote Settings server URL".into(),
-+                        )
-+                    })?
-+                    .root_url
-+                    .clone();
-                 let server_info = self
--                    .make_request(self.endpoints.root_url.clone())?
-+                    .make_request(root_url)?
-                     .json::<ServerInfo>()?;
-                 let attachments_base_url = match server_info.capabilities.attachments {
-                     Some(capability) => Url::parse(&capability.base_url)?,
-@@ -713,8 +780,10 @@ impl ApiClient for ViaductApiClient {
-     }
- 
-     fn is_prod_server(&self) -> Result<bool> {
--        Ok(self
--            .endpoints
-+        let Some(endpoints) = &self.endpoints else {
-+            return Ok(false);
-+        };
-+        Ok(endpoints
-             .root_url
-             .as_str()
-             .starts_with(RemoteSettingsServer::Prod.get_url()?.as_str()))
+         let req = Request::get(url);
 diff --git a/third_party/application-services/components/remote_settings/src/config.rs b/third_party/application-services/components/remote_settings/src/config.rs
-index 57493a8f512..d952bbb2fb4 100644
+index 57493a8f512..27dd3ee2b50 100644
 --- a/third_party/application-services/components/remote_settings/src/config.rs
 +++ b/third_party/application-services/components/remote_settings/src/config.rs
 @@ -61,19 +61,18 @@ impl RemoteSettingsServer {
@@ -243,6 +132,23 @@ index 57493a8f512..d952bbb2fb4 100644
  
      fn raw_url(&self) -> &str {
          match self {
+@@ -138,6 +137,16 @@ impl BaseUrl {
+         }
+     }
+ 
++    // LACUNA PATCH: Non-Prod sentinel BaseUrl for invalid/unconfigured server URLs
++    pub fn unconfigured() -> Self {
++        Self::parse("invalid://unconfigured").expect("valid sentinel BaseUrl")
++    }
++
++    pub fn is_unconfigured(&self) -> bool {
++        self.url.scheme() == "invalid"
++    }
++    // END LACUNA PATCH
++
+     pub fn url(&self) -> &Url {
+         &self.url
+     }
 diff --git a/third_party/application-services/components/remote_settings/src/error.rs b/third_party/application-services/components/remote_settings/src/error.rs
 index 3da9bcc6047..03d90a20ea2 100644
 --- a/third_party/application-services/components/remote_settings/src/error.rs
@@ -272,7 +178,7 @@ index 3da9bcc6047..03d90a20ea2 100644
                  reason: self.to_string(),
              })
 diff --git a/third_party/application-services/components/remote_settings/src/lib.rs b/third_party/application-services/components/remote_settings/src/lib.rs
-index 9c5f80b194a..f98caec8cc4 100644
+index 9c5f80b194a..ba32698807e 100644
 --- a/third_party/application-services/components/remote_settings/src/lib.rs
 +++ b/third_party/application-services/components/remote_settings/src/lib.rs
 @@ -2,7 +2,13 @@
@@ -383,47 +289,26 @@ index 9c5f80b194a..f98caec8cc4 100644
      }
  }
  
-@@ -207,7 +290,9 @@ impl RemoteSettingsClient {
-     /// Create a new client.  This is not exposed to foreign code, consumers need to call
-     /// [RemoteSettingsService::make_client]
-     fn new(
--        base_url: BaseUrl,
-+        // LACUNA PATCH: Preserve Option<BaseUrl> instead of silent Prod fallback
-+        base_url: Option<BaseUrl>,
-+        // END LACUNA PATCH
-         bucket_name: String,
-         collection_name: String,
-         #[allow(unused)] context: Option<RemoteSettingsContext>,
 diff --git a/third_party/application-services/components/remote_settings/src/service.rs b/third_party/application-services/components/remote_settings/src/service.rs
-index b7cc30d3939..0c13ebe76d6 100644
+index b7cc30d3939..011143cdbf2 100644
 --- a/third_party/application-services/components/remote_settings/src/service.rs
 +++ b/third_party/application-services/components/remote_settings/src/service.rs
-@@ -27,7 +27,9 @@ pub struct RemoteSettingsService {
- 
- struct RemoteSettingsServiceInner {
-     storage_dir: Utf8PathBuf,
--    base_url: BaseUrl,
-+    // LACUNA PATCH: Option<BaseUrl> eliminates silent Prod fallback on invalid URLs
-+    base_url: Option<BaseUrl>,
-+    // END LACUNA PATCH
-     bucket_name: String,
-     app_context: Option<RemoteSettingsContext>,
-     remote_state: RemoteState,
-@@ -46,10 +48,12 @@ impl RemoteSettingsService {
+@@ -46,10 +46,13 @@ impl RemoteSettingsService {
      /// This is typically done early in the application-startup process
      pub fn new(storage_dir: String, config: RemoteSettingsConfig) -> Self {
          let storage_dir = storage_dir.into();
-+        // LACUNA PATCH: Preserve None instead of silently falling back to Prod on invalid custom URLs
++        // LACUNA PATCH: Use non-Prod invalid sentinel instead of silent Prod fallback on invalid custom URLs
          let base_url = config
              .server
              .unwrap_or(RemoteSettingsServer::Prod)
 -            .get_base_url_with_prod_fallback();
-+            .try_get_base_url();
++            .try_get_base_url()
++            .unwrap_or_else(BaseUrl::unconfigured);
 +        // END LACUNA PATCH
          let bucket_name = config.bucket_name.unwrap_or_else(|| String::from("main"));
  
          Self {
-@@ -91,6 +95,11 @@ impl RemoteSettingsService {
+@@ -91,6 +94,11 @@ impl RemoteSettingsService {
  
      /// Sync collections for all active clients
      pub fn sync(&self) -> Result<Vec<String>> {
@@ -435,7 +320,7 @@ index b7cc30d3939..0c13ebe76d6 100644
          // Make sure we only sync each collection once, even if there are multiple clients
          let mut synced_collections = HashSet::new();
  
-@@ -151,10 +160,14 @@ impl RemoteSettingsService {
+@@ -151,10 +159,16 @@ impl RemoteSettingsService {
      /// This will cause all current and future clients to use new config and will delete any stored
      /// records causing the clients to return new results from the new config.
      pub fn update_config(&self, config: RemoteSettingsConfig) -> Result<()> {
@@ -443,18 +328,20 @@ index b7cc30d3939..0c13ebe76d6 100644
 -            .server
 -            .unwrap_or(RemoteSettingsServer::Prod)
 -            .get_base_url()?;
-+        // LACUNA PATCH: Avoid URL parse error when disabled while still retaining valid/Prod configs for runtime restore
++        // LACUNA PATCH: Avoid URL parse error when disabled while avoiding silent Prod fallback
 +        let server = config.server.unwrap_or(RemoteSettingsServer::Prod);
 +        let base_url = if crate::is_rs_disabled() {
-+            server.try_get_base_url()
++            server
++                .try_get_base_url()
++                .unwrap_or_else(BaseUrl::unconfigured)
 +        } else {
-+            Some(server.get_base_url()?)
++            server.get_base_url()?
 +        };
 +        // END LACUNA PATCH
          let bucket_name = config.bucket_name.unwrap_or_else(|| String::from("main"));
          let mut inner = self.inner.lock();
          for client in inner.active_clients() {
-@@ -170,10 +183,9 @@ impl RemoteSettingsService {
+@@ -170,10 +184,15 @@ impl RemoteSettingsService {
          Ok(())
      }
  
@@ -463,29 +350,37 @@ index b7cc30d3939..0c13ebe76d6 100644
          let inner = self.inner.lock();
 -        let base_url = inner.base_url.clone();
 -        base_url.url().clone()
-+        inner.base_url.as_ref().map(|u| u.url().clone())
++        // LACUNA PATCH: Expose None for sentinel unconfigured URLs
++        if inner.base_url.is_unconfigured() {
++            None
++        } else {
++            Some(inner.base_url.url().clone())
++        }
++        // END LACUNA PATCH
      }
  }
  
-@@ -195,7 +207,16 @@ impl RemoteSettingsServiceInner {
+@@ -195,7 +214,19 @@ impl RemoteSettingsServiceInner {
      }
  
      fn fetch_changes(&mut self) -> Result<Changes> {
--        let mut url = self.base_url.clone();
 +        // LACUNA PATCH: Never poll monitor/changes when disabled or server URL is unset
 +        if crate::is_rs_disabled() {
 +            return Err(Error::DisabledError(
 +                "Remote Settings service sync disabled".into(),
 +            ));
 +        }
-+        let mut url = self.base_url.clone().ok_or_else(|| {
-+            Error::ConfigError("Invalid or unconfigured Remote Settings server URL".into())
-+        })?;
++        if self.base_url.is_unconfigured() {
++            return Err(Error::ConfigError(
++                "Invalid or unconfigured Remote Settings server URL".into(),
++            ));
++        }
+         let mut url = self.base_url.clone();
 +        // END LACUNA PATCH
          url.path_segments_mut()
              .push("buckets")
              .push("monitor")
-@@ -658,4 +679,102 @@ mod test {
+@@ -658,4 +689,104 @@ mod test {
  
          Ok(())
      }
@@ -511,7 +406,7 @@ index b7cc30d3939..0c13ebe76d6 100644
 +            client.internal.reset_storage()?;
 +            let att_err = client
 +                .internal
-+                .get_attachment(&RemoteSettingsRecord {
++                .get_attachment(&crate::RemoteSettingsRecord {
 +                    id: "rec-0".into(),
 +                    last_modified: 1,
 +                    deleted: false,
@@ -544,6 +439,8 @@ index b7cc30d3939..0c13ebe76d6 100644
 +        assert!(bad_service.client_url().is_none());
 +        let bad_client = bad_service.make_client("regions".into());
 +        assert!(bad_client.internal.get_records(false)?.is_none());
++        let net_err = bad_client.internal.get_records(true).unwrap_err();
++        assert!(matches!(net_err, Error::ConfigError(_)));
 +
 +        // Restoring enabled (false -> upstream active) resumes real mockito sync cleanly
 +        crate::with_lacuna_gates_for_test(false, false, || -> Result<()> {
@@ -566,7 +463,7 @@ index b7cc30d3939..0c13ebe76d6 100644
 +        viaduct_dev::init_backend_dev();
 +        let (service, _) = make_service(&mockito::server_url());
 +        let client = service.make_client("test-att".into());
-+        let record = RemoteSettingsRecord {
++        let record = crate::RemoteSettingsRecord {
 +            id: "rec-1".into(),
 +            last_modified: 1,
 +            deleted: false,

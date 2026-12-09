@@ -1,8 +1,53 @@
 diff --git a/netwerk/protocol/http/nsHttpChannel.cpp b/netwerk/protocol/http/nsHttpChannel.cpp
-index 48e3475c51a..80d7c627946 100644
+index 48e3475c51a..20dedc3284e 100644
 --- a/netwerk/protocol/http/nsHttpChannel.cpp
 +++ b/netwerk/protocol/http/nsHttpChannel.cpp
-@@ -11825,32 +11825,77 @@ void nsHttpChannel::SetOriginHeader() {
+@@ -11805,6 +11805,44 @@ static bool HasNullRequestOrigin(nsHttpChannel* aChannel, nsIURI* aURI,
+   return false;
+ }
+ 
++// LACUNA PATCH: Unified helper for addon Origin header behavior
++enum class AddonOriginAction {
++  eNull,
++  eStrip,
++  eKeep,
++  eScramble,
++};
++
++static AddonOriginAction ResolveAddonOriginHeader(nsACString& aOutOrigin,
++                                                  bool aCanScramble) {
++  switch (Preferences::GetUint("network.http.addonOriginBehavior", 0u)) {
++    case 3: {  // scramble: random UUID each time
++      if (aCanScramble) {
++        nsAutoCString url;
++        url.AssignLiteral("moz-extension://");
++        nsID id = nsID::GenerateUUID();
++        char idString[NSID_LENGTH];
++        id.ToProvidedString(idString);
++        MOZ_RELEASE_ASSERT(
++            idString[0] == '{' && idString[NSID_LENGTH - 2] == '}',
++            "UUID generator did not return a valid UUID");
++        url.AppendASCII(idString + 1, NSID_LENGTH - 3);
++        aOutOrigin = url;
++      }
++      return AddonOriginAction::eScramble;
++    }
++    case 2:  // Firefox default: allow UUID through
++      return AddonOriginAction::eKeep;
++    case 1:  // strip header entirely
++      return AddonOriginAction::eStrip;
++    case 0:  // null origin (safest)
++    default:
++      aOutOrigin.AssignLiteral("null");
++      return AddonOriginAction::eNull;
++  }
++}
++// END LACUNA PATCH
++
+ // Step 8.12. of HTTP-network-or-cache fetch
+ //
+ // https://fetch.spec.whatwg.org/#append-a-request-origin-header
+@@ -11825,32 +11863,56 @@ void nsHttpChannel::SetOriginHeader() {
    (void)mRequestHead.GetHeader(nsHttp::Origin, existingHeader);
    if (!existingHeader.IsEmpty()) {
      LOG(("nsHttpChannel::SetOriginHeader Origin header already present"));
@@ -47,78 +92,37 @@ index 48e3475c51a..80d7c627946 100644
            mRequestHead.SetHeader(nsHttp::Origin, "null"_ns, false /* merge */));
      }
 +
-+    // LACUNA PATCH: Addon Origin header behavior
-+    if (isAddonRequest && !existingHeader.EqualsLiteral("null")) {
-+      nsCOMPtr<nsIURI> addonURI;
-+      if (!originURI) {
-+        (void)NS_NewURI(getter_AddRefs(addonURI), existingHeader);
-+      } else {
-+        addonURI = originURI;
-+      }
-+      if (addonURI && addonURI->SchemeIs("moz-extension")) {
-+        switch (Preferences::GetUint("network.http.addonOriginBehavior", 0u)) {
-+          case 3: {  // scramble: random UUID each time
-+            nsAutoCString url;
-+            url.AssignLiteral("moz-extension://");
-+            nsID id = nsID::GenerateUUID();
-+            char idString[NSID_LENGTH];
-+            id.ToProvidedString(idString);
-+            MOZ_RELEASE_ASSERT(
-+                idString[0] == '{' && idString[NSID_LENGTH - 2] == '}',
-+                "UUID generator did not return a valid UUID");
-+            url.AppendASCII(idString + 1, NSID_LENGTH - 3);
-+            MOZ_ALWAYS_SUCCEEDS(
-+                mRequestHead.SetHeader(nsHttp::Origin, url, false));
-+            return;
-+          }
-+          case 2:  // Firefox default: allow UUID through
-+            return;
-+          case 1:  // strip header entirely
-+            (void)mRequestHead.ClearHeader(nsHttp::Origin);
-+            return;
-+          case 0:  // null origin (safest)
-+          default:
-+            MOZ_ALWAYS_SUCCEEDS(
-+                mRequestHead.SetHeader(nsHttp::Origin, "null"_ns, false));
-+            return;
-+        }
++    // LACUNA PATCH: Addon Origin header behavior (only when Referrer-Policy kept originURI)
++    if (isAddonRequest && originURI && originURI->SchemeIs("moz-extension")) {
++      nsAutoCString updatedOrigin;
++      switch (ResolveAddonOriginHeader(updatedOrigin, true)) {
++        case AddonOriginAction::eKeep:
++          return;
++        case AddonOriginAction::eStrip:
++          (void)mRequestHead.ClearHeader(nsHttp::Origin);
++          return;
++        case AddonOriginAction::eScramble:
++        case AddonOriginAction::eNull:
++          MOZ_ALWAYS_SUCCEEDS(
++              mRequestHead.SetHeader(nsHttp::Origin, updatedOrigin, false));
++          return;
 +      }
 +    }
 +    // END LACUNA PATCH
      return;
    }
  
-@@ -11884,6 +11929,37 @@ void nsHttpChannel::SetOriginHeader() {
+@@ -11884,6 +11946,17 @@ void nsHttpChannel::SetOriginHeader() {
      }
    }
  
 +  // LACUNA PATCH: Addon Origin header behavior (new header path)
 +  if ((isAddonRequest || (uri && uri->SchemeIs("moz-extension"))) &&
 +      !serializedOrigin.EqualsLiteral("null")) {
-+    switch (Preferences::GetUint("network.http.addonOriginBehavior", 0u)) {
-+      case 3: {  // scramble: random UUID each time
-+        if (uri && uri->SchemeIs("moz-extension")) {
-+          nsAutoCString url;
-+          url.AssignLiteral("moz-extension://");
-+          nsID id = nsID::GenerateUUID();
-+          char idString[NSID_LENGTH];
-+          id.ToProvidedString(idString);
-+          MOZ_RELEASE_ASSERT(
-+              idString[0] == '{' && idString[NSID_LENGTH - 2] == '}',
-+              "UUID generator did not return a valid UUID");
-+          url.AppendASCII(idString + 1, NSID_LENGTH - 3);
-+          serializedOrigin = url;
-+        }
-+        break;
-+      }
-+      case 2:  // Firefox default: allow UUID through
-+        break;
-+      case 1:  // strip header entirely
-+        return;
-+      case 0:  // null origin (safest)
-+      default:
-+        serializedOrigin.AssignLiteral("null");
-+        break;
++    if (ResolveAddonOriginHeader(serializedOrigin,
++                                 uri && uri->SchemeIs("moz-extension")) ==
++        AddonOriginAction::eStrip) {
++      return;
 +    }
 +  }
 +  // END LACUNA PATCH

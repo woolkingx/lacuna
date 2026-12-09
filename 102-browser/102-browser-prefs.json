@@ -23,10 +23,6 @@
       "value": true,
       "description": "Blocks Top Sites from fetching remote tile data and contile sponsored content."
     },
-    "patch.browser.urlbar.enabled": {
-      "value": true,
-      "description": "Disables URL bar network suggestions, Merino, and Firefox Suggest data collection."
-    },
     "browser.region.network.url": "",
     "browser.region.update.enabled": false,
     "geo.provider.network.url": "",
@@ -53,7 +49,8 @@
     "browser.safebrowsing.provider.mozilla.gethashURL": "",
     "browser.safebrowsing.provider.mozilla.updateURL": "",
     "browser.urlbar.suggest.trending": false,
-    "browser.urlbar.recentsearches.enabled": false,
+    "browser.urlbar.recentsearches.featureGate": false,
+    "browser.urlbar.suggest.recentsearches": false,
     "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons": false,
     "browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features": false,
     "browser.discovery.enabled": false,
@@ -64,6 +61,7 @@
     "browser.tabs.groups.smart.enabled": false,
     "browser.tabs.groups.smart.userEnabled": false,
     "browser.ml.enable": false,
+    "browser.ml.chat.enabled": false,
     "browser.ml.linkPreview.enabled": false,
     "browser.ml.linkPreview.longPress": false,
     "browser.ml.linkPreview.optin": false,
@@ -83,18 +81,12 @@
       "value": true,
       "description": "Blocks browser AI initialization, AI tools, and AI-owned metadata requests."
     },
-    "patch.toolkit.ml.enabled": {
-      "value": true,
-      "description": "Blocks machine-learning model downloads and remote owner icons."
-    },
     "browser.eme.ui.enabled": false,
-    "browser.search.suggest.ohttp.enabled": false,
     "browser.urlbar.quicksuggest.enabled": false,
     "browser.urlbar.quicksuggest.online.available": false,
     "browser.urlbar.suggest.quicksuggest.all": false,
     "browser.urlbar.suggest.quicksuggest.nonsponsored": false,
     "browser.urlbar.suggest.quicksuggest.sponsored": false,
-    "browser.urlbar.quicksuggest.dataCollection.enabled": false,
     "browser.translations.automaticallyPopup": false,
     "browser.safebrowsing.update.enabled": false,
     "browser.search.update": false,
@@ -126,7 +118,6 @@
       "value": true,
       "description": "Blocks init-triggered Backup diagnostic ping submission while preserving initialization and recovery processing."
     },
-    "browser.tabs.cardPreview.enabled": false,
     "browser.sessionstore.privacy_level": 2,
     "browser.preonboarding.enabled": false,
     "browser.promo.pin.enabled": false,

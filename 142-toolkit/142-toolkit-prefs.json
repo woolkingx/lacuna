@@ -3,7 +3,6 @@
   "category": "toolkit",
   "directory": "142-toolkit",
   "preferences": {
-    "app.update.enabled": false,
     "toolkit.telemetry.unified": false,
     "toolkit.telemetry.archive.enabled": false,
     "toolkit.telemetry.newProfilePing.enabled": false,
@@ -11,7 +10,6 @@
     "toolkit.telemetry.bhrPing.enabled": false,
     "toolkit.telemetry.firstShutdownPing.enabled": false,
     "toolkit.telemetry.shutdownPingSender.enabled": false,
-    "toolkit.telemetry.dailyPing.enabled": false,
     "toolkit.coverage.enabled": false,
     "toolkit.coverage.endpoint.base": "",
     "browser.ml.modelHubRootUrl": "",

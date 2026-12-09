@@ -4,7 +4,7 @@ directory: browser
 module: profiles
 status: patch_created
 patch_file: 102-profiles.patch
-last_updated: 2026-12-03T20:22:00+08:00
+last_updated: 2026-12-08T22:15:00+08:00
 patch_created: 2026-12-03
 ---
 
@@ -14,12 +14,14 @@ Research provenance: [`2026-10-26-esr-153-102-profiles-research-report.md`](../d
 
 ## Conclusion
 
+- **2026-12-08 (Batch 1 `OPT-02`):** Inverted `patch.browser.profiles.enabled` to Doctrine positive block-by-default polarity (`true` = disable Selectable Profiles UI & shared SQLite datastore, `false` = allow upstream behavior) in `102-profiles.patch`, `102-profiles-prefs.json`, and `generate_pane.py` label.
+
 - **Decision result:** `patch_created` ([`102-profiles.patch`](./102-profiles.patch) + [`102-profiles-prefs.json`](./102-profiles-prefs.json)).
-- **Added Patch Switch:** `"patch.browser.profiles.enabled": false` (paired with `"browser.profiles.enabled": false`).
+- **Added Patch Switch:** `"patch.browser.profiles.enabled": true` (`true` = disable UI & shared SQLite datastore, paired with `"browser.profiles.enabled": false`).
 - **Core rationale:** In ESR 153, even when `browser.profiles.enabled = false`, `SelectableProfileService.#init()` still calls `await ProfilesDatastoreService.storeID` before checking `isEnabled`, triggering `ProfilesDatastoreService.#initConnection()` -> `maybeCreateStoreID()` -> creating `Profile Groups/` and the `<storeID>.sqlite` single shared DB. This violates Lacuna portable's principle of "strict isolation by separate directories with no shared DB" and cannot be blocked by the native pref alone.
 - **Patch implementation:**
-  - `toolkit/profile/ProfilesDatastoreService.sys.mjs`: Checks `patch.browser.profiles.enabled` (fallback `true`) in `#init()` and `getStartupMigrationConnection()`, exiting immediately when `false` to completely block creation of `storeID`, `Profile Groups/`, and `<storeID>.sqlite`.
-  - `browser/components/profiles/SelectableProfileService.sys.mjs`: Checks `patch.browser.profiles.enabled` at the start of `#getEnabledState()` and `#init()`, returning `false` / exiting immediately when `false` to avoid pre-registering Nimbus observers or triggering datastore initialization.
+  - `toolkit/profile/ProfilesDatastoreService.sys.mjs`: Checks `patch.browser.profiles.enabled` (fallback `true`) in `#init()` and `getStartupMigrationConnection()`, exiting immediately when `true` to completely block creation of `storeID`, `Profile Groups/`, and `<storeID>.sqlite`.
+  - `browser/components/profiles/SelectableProfileService.sys.mjs`: Checks `patch.browser.profiles.enabled` (fallback `true`) at the start of `#getEnabledState()` and `#init()`, returning `false` / exiting immediately when `true` to avoid pre-registering Nimbus observers or triggering datastore initialization.
   - Legacy `profiles.ini`, `-P` / `-profile`, `about:profiles`, and `201-portable` independent directory mechanisms remain completely preserved and unaffected.
 
 ## Scope to verify later

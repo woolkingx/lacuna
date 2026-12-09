@@ -4,9 +4,9 @@ directory: gfx
 module: font-echo
 status: patch_created
 patch_file: 113-gfx-font-echo.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:30:00+08:00
 patch_created: 2026-03-12
-patch_updated: 2026-12-02
+patch_updated: 2026-12-08
 ---
 
 # 113-gfx-font-echo
@@ -15,8 +15,10 @@ patch_updated: 2026-12-02
 
 - Patch: 113-gfx-font-echo.patch
 - Prefs: 113-gfx-font-echo-prefs.json
+- Handbook reference: [`handbook/fingerprint.md#113-gfx-font-echo`](../handbook/fingerprint.md#^patch-cross-ref) (current 12-font echo list temporarily preserved until P5b bundled lang packs land).
 - Four-point font fingerprinting defense. "Echo + whitelist" strategy makes all font probe APIs return consistent, predictable results so every machine looks identical. No 27MB font bundle needed (unlike Tor Browser). Pref: `patch.privacy.font.echo.enabled` (true = echo defense active, per project doctrine `patch.* = true means patch in effect`).
-- **ESR 153 impact:** upstream changed all three Font Echo target files; `git apply --check` fails for the existing patch. Existing principle remains unchanged, but patch context and behavior require re-audit before migration or regeneration.
+- **2026-12-08 (Batch 4 `OPT-09`):** Added `gfxFcPlatformFontList::GetFontList()` override guard via shared `gfxPlatformFontList::AppendEchoFontList()` so Linux Fontconfig no longer bypasses the echo list; moved `FontFaceSet::Check()` echo guard after `FlushUserFontSet()` / `FindMatchingFontFaces()` / `if (aRv.Failed())` so invalid CSS font syntax fails spec-compliant; explicitly preserved `font.system.whitelist` per the 2026-12-02 owner CJK safeguard decision (`ApplyWhitelist()` fallback avoids hiding system CJK fonts before bundled lang packs land).
+- **ESR 153 impact:** Rebased across five target files (`gfxPlatformFontList.{h,cpp}`, `gfxFcPlatformFontList.cpp`, `gfxUserFontSet.cpp`, `layout/style/FontFaceSet.cpp`).
 
 ## ESR 153 Re-audit
 
@@ -29,8 +31,8 @@ patch_updated: 2026-12-02
 
 | Point | Target | Strategy | File |
 |-------|--------|----------|------|
-| 1 | `document.fonts.check()` | Always return true | `layout/style/FontFaceSet.cpp` |
-| 2 | `GetFontList()` | Return fixed 12-font list | `gfx/thebes/gfxPlatformFontList.cpp` |
+| 1 | `document.fonts.check()` | Return `true` only after CSS parsing/matching succeed (`!aRv.Failed()`) | `layout/style/FontFaceSet.cpp` |
+| 2 | `GetFontList()` | Return fixed 12-font list (Windows DWrite & Linux Fontconfig) | `gfx/thebes/gfxPlatformFontList.{h,cpp}`, `gfx/thebes/gfxFcPlatformFontList.cpp` |
 | 3 | `@font-face local()` | Fall back to Arial instead of missing font | `gfx/thebes/gfxUserFontSet.cpp` |
 | 4 | `font.system.whitelist` | Built-in Firefox pref (no code change) | prefs-only |
 

@@ -1,32 +1,8 @@
 diff --git a/toolkit/components/urlformatter/URLFormatter.sys.mjs b/toolkit/components/urlformatter/URLFormatter.sys.mjs
-index 0485032ec57..d27dd84908d 100644
+index 0485032ec57..fd7cd3b234e 100644
 --- a/toolkit/components/urlformatter/URLFormatter.sys.mjs
 +++ b/toolkit/components/urlformatter/URLFormatter.sys.mjs
-@@ -36,6 +36,11 @@ export function nsURLFormatterService() {
-   });
- 
-   ChromeUtils.defineLazyGetter(this, "OSVersion", function UFS_OSVersion() {
-+    // LACUNA PATCH: reduce URL fingerprinting
-+    if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+      return encodeURIComponent("default");
-+    }
-+    // END LACUNA PATCH
-     let OSVersion = "default";
-     let { sysinfo } = Services;
-     try {
-@@ -51,6 +56,11 @@ export function nsURLFormatterService() {
-     this,
-     "distribution",
-     function UFS_distribution() {
-+      // LACUNA PATCH: reduce URL fingerprinting
-+      if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+        return { id: "default", version: "default" };
-+      }
-+      // END LACUNA PATCH
-       let defaults = Services.prefs.getDefaultBranch(null);
-       let id = defaults.getCharPref(PREF_APP_DISTRIBUTION, "default");
-       let version = defaults.getCharPref(
-@@ -70,6 +80,11 @@ nsURLFormatterService.prototype = {
+@@ -70,6 +70,11 @@ nsURLFormatterService.prototype = {
    _defaults: {
      LOCALE: () => Services.locale.appLocaleAsBCP47,
      REGION() {
@@ -38,7 +14,7 @@ index 0485032ec57..d27dd84908d 100644
        try {
          // When the geoip lookup failed to identify the region, we fallback to
          // the 'ZZ' region code to mean 'unknown'.
-@@ -97,18 +112,33 @@ nsURLFormatterService.prototype = {
+@@ -97,30 +102,66 @@ nsURLFormatterService.prototype = {
        );
      },
      APPBUILDID() {
@@ -64,16 +40,34 @@ index 0485032ec57..d27dd84908d 100644
        return Services.appinfo.name.toLowerCase().replace(/ /, "");
      },
      OS() {
-+      // LACUNA PATCH: reduce URL fingerprinting
++      // LACUNA PATCH: reduce URL fingerprinting (platform-accurate P5d token)
 +      if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+        return "Linux";
++        return AppConstants.platform == "win" ? "WINNT" : "Linux";
 +      }
 +      // END LACUNA PATCH
        return Services.appinfo.OS;
      },
      XPCOMABI() {
-@@ -120,7 +150,14 @@ nsURLFormatterService.prototype = {
+       return this.ABI;
+     },
+     BUILD_TARGET() {
++      // LACUNA PATCH: reduce URL fingerprinting (hot-toggleable BUILD_TARGET)
++      if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
++        return AppConstants.platform == "win"
++          ? "WINNT_x86_64-msvc"
++          : "Linux_x86_64-gcc3";
++      }
++      // END LACUNA PATCH
+       return Services.appinfo.OS + "_" + this.ABI;
+     },
      OS_VERSION() {
++      // LACUNA PATCH: reduce URL fingerprinting (dynamic getter enables hot-toggle)
++      if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
++        return encodeURIComponent(
++          AppConstants.platform == "win" ? "Windows_NT 10.0" : "Linux"
++        );
++      }
++      // END LACUNA PATCH
        return this.OSVersion;
      },
 -    CHANNEL: () => lazy.UpdateUtils.UpdateChannel,
@@ -88,7 +82,7 @@ index 0485032ec57..d27dd84908d 100644
      MOZILLA_API_KEY: () => AppConstants.MOZ_MOZILLA_API_KEY,
      GOOGLE_LOCATION_SERVICE_API_KEY: () =>
        AppConstants.MOZ_GOOGLE_LOCATION_SERVICE_API_KEY,
-@@ -129,9 +166,19 @@ nsURLFormatterService.prototype = {
+@@ -129,9 +170,19 @@ nsURLFormatterService.prototype = {
      BING_API_CLIENTID: () => AppConstants.MOZ_BING_API_CLIENTID,
      BING_API_KEY: () => AppConstants.MOZ_BING_API_KEY,
      DISTRIBUTION() {
@@ -109,10 +103,10 @@ index 0485032ec57..d27dd84908d 100644
      },
    },
 diff --git a/toolkit/modules/UpdateUtils.sys.mjs b/toolkit/modules/UpdateUtils.sys.mjs
-index 11ef622a5be..8a42a0cfc79 100644
+index 11ef622a5be..6c718fe65b0 100644
 --- a/toolkit/modules/UpdateUtils.sys.mjs
 +++ b/toolkit/modules/UpdateUtils.sys.mjs
-@@ -84,6 +84,12 @@ export var UpdateUtils = {
+@@ -84,18 +84,46 @@ export var UpdateUtils = {
            replacement = Services.appinfo.version;
            break;
          case "BUILD_ID":
@@ -125,7 +119,28 @@ index 11ef622a5be..8a42a0cfc79 100644
            replacement = Services.appinfo.appBuildID;
            break;
          case "BUILD_TARGET":
-@@ -96,6 +102,12 @@ export var UpdateUtils = {
++          // LACUNA PATCH: reduce URL fingerprinting (hot-toggleable BUILD_TARGET)
++          if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
++            replacement =
++              AppConstants.platform == "win"
++                ? "WINNT_x86_64-msvc"
++                : "Linux_x86_64-gcc3";
++            break;
++          }
++          // END LACUNA PATCH
+           replacement = Services.appinfo.OS + "_" + this.ABI;
+           break;
+         case "OS_VERSION":
++          // LACUNA PATCH: reduce URL fingerprinting (dynamic getter enables hot-toggle)
++          if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
++            replacement =
++              AppConstants.platform == "win" ? "Windows_NT 10.0" : "Linux";
++            break;
++          }
++          // END LACUNA PATCH
+           replacement = this.OSVersion;
+           break;
+         case "LOCALE":
            replacement = locale;
            break;
          case "CHANNEL":
@@ -138,7 +153,7 @@ index 11ef622a5be..8a42a0cfc79 100644
            replacement = this.UpdateChannel;
            break;
          case "PLATFORM_VERSION":
-@@ -105,9 +117,21 @@ export var UpdateUtils = {
+@@ -105,9 +133,21 @@ export var UpdateUtils = {
            replacement = getSystemCapabilities();
            break;
          case "DISTRIBUTION":
@@ -160,51 +175,15 @@ index 11ef622a5be..8a42a0cfc79 100644
            replacement = getDistributionPrefValue(PREF_APP_DISTRIBUTION_VERSION);
            break;
        }
-@@ -925,6 +949,11 @@ UpdateUtils.initPerInstallPrefs();
+@@ -935,6 +975,11 @@ function getDistributionPrefValue(aPrefName) {
+ }
  
- /* Get the distribution pref values, from defaults only */
- function getDistributionPrefValue(aPrefName) {
-+  // LACUNA PATCH: reduce URL fingerprinting
+ function getSystemCapabilities() {
++  // LACUNA PATCH: reduce URL fingerprinting (hot-toggleable SYSTEM_CAPABILITIES)
 +  if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+    return "default";
++    return "ISET:unknown,MEM:unknown";
 +  }
 +  // END LACUNA PATCH
-   let value = Services.prefs
-     .getDefaultBranch(null)
-     .getCharPref(aPrefName, "default");
-@@ -943,6 +972,11 @@ function getSystemCapabilities() {
-  * doesn't always provide RAM in multiples of 1024.
-  */
- function getMemoryMB() {
-+  // LACUNA PATCH: reduce URL fingerprinting
-+  if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+    return "unknown";
-+  }
-+  // END LACUNA PATCH
-   let memoryMB = "unknown";
-   try {
-     memoryMB = Services.sysinfo.getProperty("memsize");
-@@ -959,6 +993,11 @@ function getMemoryMB() {
-  * Gets the supported CPU instruction set.
-  */
- ChromeUtils.defineLazyGetter(lazy, "gInstructionSet", function aus_gIS() {
-+  // LACUNA PATCH: reduce URL fingerprinting
-+  if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+    return "unknown";
-+  }
-+  // END LACUNA PATCH
-   const CPU_EXTENSIONS = [
-     "hasSSE4_2",
-     "hasSSE4_1",
-@@ -1071,6 +1110,11 @@ ChromeUtils.defineLazyGetter(UpdateUtils, "ABI", function () {
- });
+   return "ISET:" + lazy.gInstructionSet + ",MEM:" + getMemoryMB();
+ }
  
- ChromeUtils.defineLazyGetter(UpdateUtils, "OSVersion", function () {
-+  // LACUNA PATCH: reduce URL fingerprinting
-+  if (Services.prefs.getBoolPref("patch.privacy.urlformatter.enabled", true)) {
-+    return encodeURIComponent("Linux 6.12.1-1");
-+  }
-+  // END LACUNA PATCH
-   let osVersion;
-   try {
-     osVersion =

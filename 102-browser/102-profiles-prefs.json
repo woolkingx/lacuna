@@ -5,8 +5,8 @@
   "preferences": {
     "browser.profiles.enabled": false,
     "patch.browser.profiles.enabled": {
-      "value": false,
-      "description": "Controls Selectable Profiles UI and shared SQLite datastore. Keep false so portable profiles stay isolated in separate directories."
+      "value": true,
+      "description": "Disables Selectable Profiles UI and shared SQLite datastore so portable profiles stay isolated in separate directories."
     },
     "nimbus.profilesdatastoreservice.read.enabled": false,
     "nimbus.profilesdatastoreservice.sync.enabled": false,

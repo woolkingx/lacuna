@@ -1,8 +1,8 @@
 diff --git a/toolkit/library/rust/shared/lib.rs b/toolkit/library/rust/shared/lib.rs
-index 3483e33e612..5852dfeefe1 100644
+index 3483e33e612..4b06659fdf1 100644
 --- a/toolkit/library/rust/shared/lib.rs
 +++ b/toolkit/library/rust/shared/lib.rs
-@@ -180,6 +180,25 @@ pub extern "C" fn GkRust_Init() {
+@@ -180,6 +180,26 @@ pub extern "C" fn GkRust_Init() {
      if let Err(e) = viaduct_necko::init_necko_backend() {
          log::warn!("Failed to initialize viaduct-necko backend: {:?}", e);
      }
@@ -17,7 +17,8 @@ index 3483e33e612..5852dfeefe1 100644
 +            static_prefs::pref!("patch.services.settings.enabled")
 +        }
 +        extern "C" fn lacuna_rs_attachments_disabled() -> bool {
-+            static_prefs::pref!("patch.services.settings.attachments.enabled")
++            static_prefs::pref!("patch.services.settings.enabled")
++                || static_prefs::pref!("patch.services.settings.attachments.enabled")
 +        }
 +        unsafe {
 +            lacuna_remote_settings_set_disabled_fn(lacuna_rs_disabled);

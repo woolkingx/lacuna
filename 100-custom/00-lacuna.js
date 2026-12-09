@@ -2,7 +2,7 @@
 // Lacuna Privacy & Hardening Default Preferences (browser/defaults/preferences/00-lacuna.js)
 // Auto-generated from *prefs.json by scripts/generate_prefs.py
 // Loaded last by Preferences.cpp (descending ASCII order) before profile prefs.js
-// Generated: 2026-12-08 19:30:59
+// Generated: 2026-12-09 15:18:32
 // ========================================================================
 
 pref("patch.lacuna.prefs.loaded", true);
@@ -66,19 +66,17 @@ pref("patch.browser.newtab.enabled", true);
 pref("patch.browser.region.enabled", true);
 pref("patch.browser.region.hardcoded", "US");
 pref("patch.browser.topsites.enabled", true);
-pref("patch.browser.urlbar.enabled", true);
 pref("patch.browser.genai-hardening.enabled", true);
-pref("patch.toolkit.ml.enabled", true);
 pref("patch.browser.backup.measurements.enabled", true);
 pref("patch.browser.backup.regeneration.enabled", true);
 pref("patch.browser.backup.init-diagnostics.enabled", true);
 
 // Configuration values
-pref("browser.region.network.url", "");
+// EXEMPT (Option A, preserves Default branch): "browser.region.network.url"
 pref("browser.region.update.enabled", false);
-pref("geo.provider.network.url", "");
+// EXEMPT (Option A, preserves Default branch): "geo.provider.network.url"
 pref("browser.topsites.useRemoteSetting", false);
-pref("browser.topsites.contile.endpoint", "");
+// EXEMPT (Option A, preserves Default branch): "browser.topsites.contile.endpoint"
 pref("browser.urlbar.merino.endpointURL", "");
 pref("browser.places.speculativeConnect.enabled", false);
 pref("browser.topsites.contile.enabled", false);
@@ -100,7 +98,8 @@ pref("browser.safebrowsing.provider.google4.reportURL", "");
 pref("browser.safebrowsing.provider.mozilla.gethashURL", "");
 pref("browser.safebrowsing.provider.mozilla.updateURL", "");
 pref("browser.urlbar.suggest.trending", false);
-pref("browser.urlbar.recentsearches.enabled", false);
+pref("browser.urlbar.recentsearches.featureGate", false);
+pref("browser.urlbar.suggest.recentsearches", false);
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 pref("browser.discovery.enabled", false);
@@ -111,6 +110,7 @@ pref("browser.tabs.hoverPreview.showThumbnails", false);
 pref("browser.tabs.groups.smart.enabled", false);
 pref("browser.tabs.groups.smart.userEnabled", false);
 pref("browser.ml.enable", false);
+pref("browser.ml.chat.enabled", false);
 pref("browser.ml.linkPreview.enabled", false);
 pref("browser.ml.linkPreview.longPress", false);
 pref("browser.ml.linkPreview.optin", false);
@@ -127,13 +127,11 @@ pref("extensions.htmlaboutaddons.local_model_management", false);
 pref("places.semanticHistory.featureGate", false);
 pref("places.semanticHistory.smartwindow.featureGate", false);
 pref("browser.eme.ui.enabled", false);
-pref("browser.search.suggest.ohttp.enabled", false);
 pref("browser.urlbar.quicksuggest.enabled", false);
 pref("browser.urlbar.quicksuggest.online.available", false);
 pref("browser.urlbar.suggest.quicksuggest.all", false);
 pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
 pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
-pref("browser.urlbar.quicksuggest.dataCollection.enabled", false);
 pref("browser.translations.automaticallyPopup", false);
 pref("browser.safebrowsing.update.enabled", false);
 pref("browser.search.update", false);
@@ -153,7 +151,6 @@ pref("browser.backup.template.fallback-download.beta", "");
 pref("browser.backup.template.fallback-download.aurora", "");
 pref("browser.backup.template.fallback-download.nightly", "");
 pref("browser.backup.template.fallback-download.esr", "");
-pref("browser.tabs.cardPreview.enabled", false);
 pref("browser.sessionstore.privacy_level", 2);
 pref("browser.preonboarding.enabled", false);
 pref("browser.promo.pin.enabled", false);
@@ -206,8 +203,15 @@ pref("browser.ipProtection.optedOut", true);
 pref("browser.ipProtection.blockIPProtectionCallouts", true);
 pref("browser.ipProtection.upgradeNotAvailable", true);
 pref("browser.ipProtection.guardian.endpoint", "");
-pref("browser.contentblocking.report.vpn.enabled", false);
 pref("browser.contentblocking.report.hide_vpn_banner", true);
+
+// Source: 102-browser/102-languages-prefs.json
+// Description: Manual remote language pack loading control in about:preferences#paneLanguages and about:welcome mismatch check suppression
+pref("patch.browser.languages.manual_remote.enabled", true);
+
+// Configuration values
+pref("intl.multilingual.downloadEnabled", true);
+pref("intl.multilingual.aboutWelcome.languageMismatchEnabled", false);
 
 // Source: 102-browser/102-newtab-prefs.json
 // Description: Cut all New Tab remote feeds, telemetry, ads, and personalization while keeping local UI
@@ -230,13 +234,12 @@ pref("browser.newtabpage.activity-stream.feeds.sportsfeed", false);
 pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
 pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
 pref("browser.newtabpage.activity-stream.discoverystream.enabled", false);
-pref("browser.newtabpage.activity-stream.discoverystream.merino-provider.enabled", false);
 pref("browser.newtabpage.activity-stream.discoverystream.merino-provider.ohttp.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.adsFeed.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.ohttp.enabled", false);
-pref("browser.newtabpage.activity-stream.unifiedAds.endpoint", "");
+// EXEMPT (Option A, preserves Default branch): "browser.newtabpage.activity-stream.unifiedAds.endpoint"
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.system.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
@@ -254,7 +257,7 @@ pref("browser.newtabpage.ping.enabled", false);
 pref("browser.urlbar.addons.featureGate", false);
 pref("browser.urlbar.trending.featureGate", false);
 pref("browser.urlbar.weather.featureGate", false);
-pref("browser.newtabpage.trainhopAddon.xpiBaseURL", "");
+// EXEMPT (Option A, preserves Default branch): "browser.newtabpage.trainhopAddon.xpiBaseURL"
 pref("browser.partnerlink.attributionURL", "");
 
 // Source: 102-browser/102-normandy-tou-prefs.json
@@ -266,7 +269,7 @@ pref("startup.homepage_override_nimbus_disable_wnp", true);
 
 // Source: 102-browser/102-profiles-prefs.json
 // Description: Disable upstream Selectable Profiles UI and shared-datastore SQLite DB in portable mode
-pref("patch.browser.profiles.enabled", false);
+pref("patch.browser.profiles.enabled", true);
 
 // Configuration values
 pref("browser.profiles.enabled", false);
@@ -282,8 +285,8 @@ pref("browser.menu.share_url.allow", false);
 
 // Source: 102-browser/102-smartwindow-prefs.json
 // Description: Clear Smart Window MLPA AI proxy and World Cup Merino endpoints
-pref("browser.smartwindow.endpoint", "");
-pref("browser.smartwindow.worldcup.endpointURL", "");
+// EXEMPT (Option A, preserves Default branch): "browser.smartwindow.endpoint"
+// EXEMPT (Option A, preserves Default branch): "browser.smartwindow.worldcup.endpointURL"
 
 // Source: 102-browser/102-sourcemap-prefs.json
 // Description: Privacy preferences for DevTools source map
@@ -400,7 +403,7 @@ pref("extensions.webextensions.restrictedDomains", "");
 pref("extensions.quarantinedDomains.enabled", false);
 pref("extensions.postDownloadThirdPartyPrompt", false);
 pref("extensions.webcompat-reporter.enabled", false);
-pref("extensions.systemAddon.update.url", "");
+// EXEMPT (Option A, preserves Default branch): "extensions.systemAddon.update.url"
 
 // Source: 112-extensions/112-file-access-prefs.json
 // Description: Require explicit user opt-in for extension file: access and enforce strict file URI origin policy
@@ -408,15 +411,12 @@ pref("extensions.webextensions.fileSchemeAccess.requireOptIn", true);
 pref("security.fileuri.strict_origin_policy", true);
 
 // Source: 112-extensions/112-locale-trigger-prefs.json
-// Description: Privacy preferences for SystemAddon and locale-triggered updates
+// Description: Privacy preferences for locale-triggered extension update guard
 pref("patch.extensions.locale_trigger.enabled", true);
-pref("patch.extensions.systemaddon.enabled", true);
 
-// Source: 112-extensions/112-pocket-prefs.json
-// Description: Privacy preferences for Pocket
-pref("extensions.pocket.enabled", false);
-pref("extensions.pocket.api", "");
-pref("extensions.pocket.site", "");
+// Source: 112-extensions/112-systemaddon-prefs.json
+// Description: Privacy preferences for SystemAddon update guard (112-systemaddon.patch)
+pref("patch.extensions.systemaddon.enabled", true);
 
 // Source: 113-gfx/113-gfx-font-echo-prefs.json
 // Description: Font fingerprinting echo defense
@@ -481,8 +481,6 @@ pref("permissions.default.loopback-network", 0);
 pref("network.captive-portal-service.enabled", false);
 pref("network.connectivity-service.enabled", false);
 pref("network.prefetch-next", false);
-pref("network.predictor.enabled", false);
-pref("network.predictor.enable-prefetch", false);
 pref("network.http.network_error_logging.enabled", false);
 pref("network.http.idempotencyKey.enabled", false);
 pref("network.http.dictionaries.enable", false);
@@ -492,7 +490,6 @@ pref("network.proxy.failover_direct", false);
 pref("network.preconnect", false);
 pref("network.early-hints.enabled", false);
 pref("network.early-hints.preconnect.enabled", false);
-pref("network.trr.confirmation_telemetry_enabled", false);
 pref("network.http.speculative-parallel-limit", 0);
 pref("network.trr.mode", 5);
 pref("network.dns.disablePrefetch", true);
@@ -595,13 +592,16 @@ pref("toolkit.telemetry.shutdownPingSender.enabledFirstSession", false);
 // Description: Toolkit FxAccounts callers null-URI and disabled-state safety guard
 pref("patch.toolkit.fxa_callers.guard.enabled", true);
 
+// Source: 142-toolkit/142-toolkit-ml-prefs.json
+// Description: Privacy and anti-download preferences for Toolkit ModelHub (toolkit/components/ml)
+pref("patch.toolkit.ml.enabled", true);
+
 // Source: 142-toolkit/142-toolkit-pingsender-prefs.json
 // Description: Privacy preferences for pingsender
 pref("patch.telemetry.pingsender.enabled", true);
 
 // Source: 142-toolkit/142-toolkit-prefs.json
 // Description: Privacy preferences for toolkit
-pref("app.update.enabled", false);
 pref("toolkit.telemetry.unified", false);
 pref("toolkit.telemetry.archive.enabled", false);
 pref("toolkit.telemetry.newProfilePing.enabled", false);
@@ -609,10 +609,9 @@ pref("toolkit.telemetry.updatePing.enabled", false);
 pref("toolkit.telemetry.bhrPing.enabled", false);
 pref("toolkit.telemetry.firstShutdownPing.enabled", false);
 pref("toolkit.telemetry.shutdownPingSender.enabled", false);
-pref("toolkit.telemetry.dailyPing.enabled", false);
 pref("toolkit.coverage.enabled", false);
 pref("toolkit.coverage.endpoint.base", "");
-pref("browser.ml.modelHubRootUrl", "");
+// EXEMPT (Option A, preserves Default branch): "browser.ml.modelHubRootUrl"
 pref("toolkit.shopping.ohttpConfigURL", "");
 pref("toolkit.shopping.ohttpRelayURL", "");
 pref("toolkit.telemetry.server", "");
@@ -629,6 +628,10 @@ pref("patch.toolkit.rfp_loadcontext_guard.enabled", true);
 // Source: 142-toolkit/142-toolkit-search-prefs.json
 // Description: Search engine filtering - DDG only as default
 pref("patch.search.engines.enabled", true);
+
+// Source: 142-toolkit/142-toolkit-telemetry-default-prefs.json
+// Description: Forces toolkit.telemetry.enabled default OFF and locked regardless of build channel or officiality
+pref("patch.telemetry.default.enabled", true);
 
 // Source: 142-toolkit/142-toolkit-urlformatter-prefs.json
 // Description: URL template variable fingerprinting reduction
@@ -652,7 +655,6 @@ pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColor
 pref("privacy.resistFingerprinting.randomization.daily_reset.enabled", false);
 pref("privacy.resistFingerprinting.randomization.daily_reset.private.enabled", false);
 pref("network.cookie.cookieBehavior", 4);
-pref("network.cookie.lifetimePolicy", 0);
 
 // Source: 200-ui/200-ui-extensions-prefs.json
 // Description: Force-install privacy extensions from AMO on first launch

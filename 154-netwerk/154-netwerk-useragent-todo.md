@@ -4,7 +4,7 @@ directory: netwerk
 module: useragent
 status: patch_created
 patch_file: 154-netwerk-useragent.patch
-last_updated: 2026-12-03T04:06:42+08:00
+last_updated: 2026-12-08T22:25:00+08:00
 patch_created: 2026-03-12
 ---
 
@@ -14,7 +14,8 @@ patch_created: 2026-03-12
 
 - Patch: 154-netwerk-useragent.patch
 - Prefs: none (compile-time only)
-- Prevents rebranded app name from leaking in User-Agent string. Two changes in `nsHttpHandler.cpp`: (1) define `UA_SPARE_PLATFORM` unconditionally (not just Windows), (2) force `isFirefox = true` to always emit "Firefox/x.y" and suppress custom app name. No runtime pref; UA string built once at startup.
+- Prevents rebranded app name from leaking in User-Agent string (`nsHttpHandler.cpp` `isFirefox = true` additive override after `mAppName.EqualsLiteral("Firefox")`) while preserving `#ifdef XP_WIN` around `UA_SPARE_PLATFORM` so Linux keeps its Doctrine P5d `X11;` platform token (`X11; Linux x86_64`). Compile-time switchless UA guard + native platform token alignment.
+- **2026-12-08 (Batch 3 `OPT-07`):** Restored upstream `#ifdef XP_WIN` guard around `UA_SPARE_PLATFORM` (fixing the Linux `X11; ` omission against P5d) and preserved `bool isFirefox = mAppName.EqualsLiteral("Firefox");` additively before forcing `isFirefox = true;` (Principle 5).
 
 ## Changelog
 

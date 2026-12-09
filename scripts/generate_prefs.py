@@ -22,6 +22,13 @@ from pathlib import Path
 import shutil
 import sys
 
+from pref_common import (
+    DEFAULT_BRANCH_EXEMPT_KEYS,
+    ENDPOINT_BRANCH_EXEMPT_KEYS,
+    FXA_BRANCH_EXEMPT_KEYS,
+    iter_prefs_json_files,
+)
+
 
 # ---------------------------------------------------------------------------
 # Logging & Exceptions
@@ -43,27 +50,10 @@ LACUNA_DIR = PATCH_DIR.parent
 OUTPUT_FILE = PATCH_DIR / "100-custom" / "00-lacuna.js"
 MIGRATION_MODULE_FILE = PATCH_DIR / "100-custom" / "LacunaPrefsMigration.sys.mjs"
 FIREFOX_REPOS = [LACUNA_DIR / "firefox-esr-153.x"]
-EXCLUDE_DIRS = {".cleanup", ".backup", ".trash", ".git", "__pycache__"}
-
-# Option A: Keep upstream Mozilla FxA/Sync endpoints untouched on Default branch so
-# 200-ui Opt-in & Reset All (clearUserPref) cleanly restore usable URLs without
-# hardcoding Mozilla endpoints in UI code. Protection holds via identity.fxaccounts.enabled=false,
-# identity.fxaccounts.pairing.enabled=false, and patch.services.fxaccounts.enabled=true guards.
-DEFAULT_BRANCH_EXEMPT_KEYS = (
-    "identity.fxaccounts.auth.uri",
-    "identity.fxaccounts.remote.root",
-    "identity.fxaccounts.remote.profile.uri",
-    "identity.fxaccounts.remote.oauth.uri",
-    "identity.fxaccounts.remote.pairing.uri",
-    "identity.sync.tokenserver.uri",
-    "identity.fxaccounts.autoconfig.uri",
-)
 
 EXTRA_RESET_KEYS = (
-    "privacy.fingerprintingProtection.overrides",
     "extensions.blocklist.enabled",
-    "identity.fxaccounts.enabled",
-    "identity.fxaccounts.pairing.enabled",
+    "patch.browser.urlbar.enabled",
 )
 
 LEGACY_REMOVED_EMPTY_PREFS = (
@@ -126,18 +116,13 @@ class PrefCatalog:
 
     @classmethod
     def load(cls, patch_dir: Path) -> "PrefCatalog":
-        matched: list[Path] = []
-        for root, dirs, files_in_dir in os.walk(patch_dir):
-            dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS)
-            for fname in files_in_dir:
-                if fname.endswith("prefs.json"):
-                    matched.append(Path(root) / fname)
+        matched = iter_prefs_json_files(patch_dir)
 
         if not matched:
             raise PrefGenerationError(f"No *prefs.json files found under {patch_dir}")
 
         sources: OrderedDict[str, PrefSource] = OrderedDict()
-        for path in sorted(matched):
+        for path in matched:
             src = PrefSource.from_file(path, patch_dir)
             sources[src.name] = src
         return cls(sources)
@@ -246,7 +231,8 @@ class PrefTemplateRenderer:
         default_keys = self.collect_default_keys(catalog)
         default_keys_js = json.dumps(default_keys, indent=2)
         extra_keys_js = json.dumps(list(EXTRA_RESET_KEYS), indent=2)
-        fxa_keys_js = json.dumps(list(DEFAULT_BRANCH_EXEMPT_KEYS), indent=2)
+        fxa_keys_js = json.dumps(list(FXA_BRANCH_EXEMPT_KEYS), indent=2)
+        endpoint_keys_js = json.dumps(list(ENDPOINT_BRANCH_EXEMPT_KEYS), indent=2)
         legacy_empty_js = json.dumps(list(LEGACY_REMOVED_EMPTY_PREFS), indent=2)
         legacy_values_js = json.dumps(LEGACY_REMOVED_VALUE_PREFS, indent=2)
 
@@ -258,7 +244,7 @@ class PrefTemplateRenderer:
 // Single source of truth for Lacuna legacy prefs.js migration (profile-do-change)
 // and 200-ui Sync Baseline / Reset All maintenance actions.
 
-const MIGRATION_VERSION = 2;
+const MIGRATION_VERSION = 3;
 const MIGRATION_VERSION_PREF = "patch.lacuna.migration_version";
 const LEGACY_TEMPLATE_MARKER_PREF = "patch.lacuna.prefs.loaded";
 
@@ -267,6 +253,8 @@ export const LACUNA_DEFAULT_PREF_KEYS = Object.freeze({default_keys_js});
 export const LACUNA_EXTRA_RESET_KEYS = Object.freeze({extra_keys_js});
 
 export const LACUNA_FXA_URL_PREFS = Object.freeze({fxa_keys_js});
+
+export const LACUNA_ENDPOINT_URL_PREFS = Object.freeze({endpoint_keys_js});
 
 export const LEGACY_REMOVED_EMPTY_PREFS = Object.freeze({legacy_empty_js});
 
@@ -323,7 +311,7 @@ export const LacunaPrefsMigration = {{
       }}
     }}
 
-    for (let key of LEGACY_REMOVED_EMPTY_PREFS) {{
+    for (let key of [...LEGACY_REMOVED_EMPTY_PREFS, ...LACUNA_ENDPOINT_URL_PREFS]) {{
       try {{
         if (
           Services.prefs.prefHasUserValue(key) &&
@@ -393,15 +381,30 @@ export const LacunaPrefsMigration = {{
           Services.prefs.prefHasUserValue(k) &&
           Services.prefs.getStringPref(k, "") === ""
       );
+    let hasMigVer = Services.prefs.prefHasUserValue(MIGRATION_VERSION_PREF);
+    let needsUpgrade =
+      hasMigVer &&
+      Services.prefs.getIntPref(MIGRATION_VERSION_PREF, 0) < MIGRATION_VERSION;
+    let hasLegacyEndpointUrls =
+      (!hasMigVer || needsUpgrade) &&
+      LACUNA_ENDPOINT_URL_PREFS.some(
+        k =>
+          Services.prefs.prefHasUserValue(k) &&
+          Services.prefs.getStringPref(k, "") === ""
+      );
     let hasLegacyValues = Object.entries(LEGACY_REMOVED_VALUE_PREFS).some(
       ([k, badVal]) =>
         Services.prefs.prefHasUserValue(k) &&
         Services.prefs.getStringPref(k, "") === badVal
     );
-    let needsUpgrade =
-      Services.prefs.prefHasUserValue(MIGRATION_VERSION_PREF) &&
-      Services.prefs.getIntPref(MIGRATION_VERSION_PREF, 0) < MIGRATION_VERSION;
-    if (!hasLegacyMarker && !hasLegacyEmpty && !hasLegacyValues && !hasLegacyFxa && !needsUpgrade) {{
+    if (
+      !hasLegacyMarker &&
+      !hasLegacyEmpty &&
+      !hasLegacyValues &&
+      !hasLegacyFxa &&
+      !hasLegacyEndpointUrls &&
+      !needsUpgrade
+    ) {{
       return null;
     }}
     let result = this.cleanRedundantAndLegacyPrefs({{ save: false }});
@@ -415,6 +418,7 @@ export const LacunaPrefsMigration = {{
       ...LACUNA_DEFAULT_PREF_KEYS,
       ...LACUNA_EXTRA_RESET_KEYS,
       ...LACUNA_FXA_URL_PREFS,
+      ...LACUNA_ENDPOINT_URL_PREFS,
       ...LEGACY_REMOVED_EMPTY_PREFS,
       ...Object.keys(LEGACY_REMOVED_VALUE_PREFS),
       LEGACY_TEMPLATE_MARKER_PREF,
